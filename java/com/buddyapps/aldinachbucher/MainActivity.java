@@ -1,0 +1,688 @@
+package com.buddyapps.aldinachbucher;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.net.TrafficStats;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URL;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Locale;
+
+/**
+ * Ein Bildschirm, ruhig und selbsterklärend: Restvolumen, Netzwerte, ein Knopf.
+ * Die Anmeldung läuft über eigene Felder und wird unsichtbar in das ALDI-Portal
+ * gespiegelt - die Website erscheint nur, wenn wirklich etwas von dir gebraucht wird.
+ * Das eigentliche Nachbuchen macht MonitorService.
+ */
+public class MainActivity extends Activity {
+
+    // Offizielle ALDI-TALK-Farben von alditalk.de: Blau #202B78, Orange #EF7C1C, Rot #DB0812.
+    private static final int BG = 0xFFF4F4F4;
+    private static final int CARD = 0xFFFFFFFF;
+    private static final int INK = 0xFF202B78;
+    private static final int BLUE = 0xFF202B78;
+    private static final int ORANGE = 0xFFEF7C1C;
+    private static final int MUTED = 0xFF525252;
+    private static final int LINE = 0xFFE1E6F9;
+    private static final int GREEN = 0xFF1F8A4C;
+
+    private WebView web;
+    private LinearLayout overlay;
+    private TextView restValue;
+    private TextView statusValue;
+    private TextView logValue;
+    private TextView autoChip;
+    private TextView downValue;
+    private TextView upValue;
+    private TextView pingValue;
+    private TextView trafficValue;
+    private LinearLayout loginCard;
+    private LinearLayout loggedInRow;
+    private EditText numField;
+    private EditText pwField;
+    private CheckBox autoBox;
+    private SharedPreferences prefs;
+
+    private volatile boolean running = true;
+    private Thread worker;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    // Median der letzten 3 Messungen: einzelne Werte springen zu stark.
+    private final ArrayDeque<Double> speeds = new ArrayDeque<>();
+
+    // Nur im Speicher - wird nie gespeichert und nie geloggt.
+    private String loginNum;
+    private String loginPw;
+    private int loginSteps;
+
+    private int dp(float v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable rounded(int color, float radiusDp, boolean stroke) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        if (stroke) d.setStroke(dp(1), LINE);
+        return d;
+    }
+
+    private LinearLayout.LayoutParams matchWrap(int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = top;
+        return p;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("log", MODE_PRIVATE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        // Blaue ALDI-TALK-Leiste über die volle Breite.
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(BLUE);
+        header.setPadding(dp(20), dp(18), dp(20), dp(18));
+        TextView title = new TextView(this);
+        title.setText("ALDI-Nachbucher");
+        title.setTextSize(22);
+        title.setTextColor(Color.WHITE);
+        title.setLetterSpacing(-0.01f);
+        title.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        autoChip = new TextView(this);
+        autoChip.setTextSize(12);
+        autoChip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        autoChip.setPadding(dp(10), dp(5), dp(10), dp(5));
+        header.addView(autoChip);
+        root.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(20), dp(18), dp(20), dp(20));
+
+        // Große Karte: Restvolumen + selbsterklärender Satz
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(20), dp(16), dp(20), dp(18));
+        hero.setBackground(rounded(CARD, 22, true));
+        hero.addView(label("RESTVOLUMEN", ORANGE));
+        restValue = new TextView(this);
+        restValue.setTextSize(52);
+        restValue.setTextColor(BLUE);
+        restValue.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        hero.addView(restValue);
+        statusValue = new TextView(this);
+        statusValue.setTextSize(13);
+        statusValue.setTextColor(MUTED);
+        statusValue.setLineSpacing(0, 1.3f);
+        hero.addView(statusValue);
+        body.addView(hero, matchWrap(0));
+
+        // Netzkarte: Down / Up / Ping + Verbrauch
+        LinearLayout netCard = new LinearLayout(this);
+        netCard.setOrientation(LinearLayout.VERTICAL);
+        netCard.setPadding(dp(20), dp(16), dp(20), dp(16));
+        netCard.setBackground(rounded(CARD, 22, true));
+        netCard.addView(label("NETZ", MUTED));
+        LinearLayout valuesRow = new LinearLayout(this);
+        valuesRow.setOrientation(LinearLayout.HORIZONTAL);
+        downValue = column(valuesRow, "Mbps ↓");
+        upValue = column(valuesRow, "Mbps ↑");
+        pingValue = column(valuesRow, "Ping");
+        netCard.addView(valuesRow);
+        trafficValue = new TextView(this);
+        trafficValue.setTextSize(12);
+        trafficValue.setTextColor(MUTED);
+        netCard.addView(trafficValue);
+        body.addView(netCard, matchWrap(dp(12)));
+
+        // Genau eine Hauptaktion.
+        Button check = new Button(this);
+        check.setText("Jetzt nachbuchen");
+        check.setTextSize(17);
+        check.setTextColor(Color.WHITE);
+        check.setAllCaps(false);
+        check.setStateListAnimator(null);
+        check.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
+                rounded(ORANGE, 16, false), null));
+        pressFeedback(check);
+        check.setOnClickListener(v -> startForegroundService(
+                new Intent(this, MonitorService.class).setAction("check_now")));
+        body.addView(check, matchWrap(dp(16)));
+
+        // Anmeldung: eigene Felder, unsichtbar ins Portal gespiegelt.
+        loginCard = new LinearLayout(this);
+        loginCard.setOrientation(LinearLayout.VERTICAL);
+        loginCard.setPadding(dp(20), dp(16), dp(20), dp(16));
+        loginCard.setBackground(rounded(CARD, 22, true));
+        loginCard.addView(label("ANMELDUNG", MUTED));
+        numField = new EditText(this);
+        numField.setHint("Rufnummer");
+        numField.setInputType(InputType.TYPE_CLASS_PHONE);
+        numField.setTextSize(16);
+        loginCard.addView(numField);
+        pwField = new EditText(this);
+        pwField.setHint("Passwort");
+        pwField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pwField.setTextSize(16);
+        loginCard.addView(pwField);
+        Button doLogin = new Button(this);
+        doLogin.setText("Anmelden");
+        doLogin.setTextSize(16);
+        doLogin.setTextColor(Color.WHITE);
+        doLogin.setAllCaps(false);
+        doLogin.setStateListAnimator(null);
+        doLogin.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
+                rounded(BLUE, 14, false), null));
+        pressFeedback(doLogin);
+        doLogin.setOnClickListener(v -> startLogin());
+        loginCard.addView(doLogin, matchWrap(dp(10)));
+        TextView privacy = new TextView(this);
+        privacy.setText("Deine Daten bleiben in der App – das Passwort wird nie gespeichert.");
+        privacy.setTextSize(11);
+        privacy.setTextColor(MUTED);
+        privacy.setLineSpacing(0, 1.3f);
+        privacy.setPadding(0, dp(8), 0, 0);
+        loginCard.addView(privacy);
+        body.addView(loginCard, matchWrap(dp(12)));
+
+        loggedInRow = new LinearLayout(this);
+        loggedInRow.setOrientation(LinearLayout.HORIZONTAL);
+        loggedInRow.setGravity(Gravity.CENTER_VERTICAL);
+        loggedInRow.setPadding(dp(8), dp(10), 0, 0);
+        loggedInRow.setVisibility(View.GONE);
+        TextView loggedIn = new TextView(this);
+        loggedIn.setText("✓ Angemeldet");
+        loggedIn.setTextSize(16);
+        loggedIn.setTextColor(GREEN);
+        loggedIn.setTypeface(Typeface.DEFAULT_BOLD);
+        loggedInRow.addView(loggedIn);
+        body.addView(loggedInRow);
+
+        autoBox = new CheckBox(this);
+        autoBox.setText("Automatisch prüfen & nachbuchen");
+        autoBox.setTextSize(16);
+        autoBox.setTextColor(INK);
+        autoBox.setChecked(prefs.getBoolean("auto", true));
+        autoBox.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean("auto", checked).apply();
+            updateChip();
+            Intent svc = new Intent(this, MonitorService.class);
+            if (checked) startForegroundService(svc);
+            else stopService(svc);
+        });
+        body.addView(autoBox, matchWrap(dp(8)));
+        if (autoBox.isChecked()) startForegroundService(new Intent(this, MonitorService.class));
+
+        // Damit Samsung den Hintergrunddienst nicht im Akku-Sparmodus beendet.
+        Button battery = new Button(this);
+        battery.setText("Dauerbetrieb erlauben (Akku-Optimierung aus)");
+        battery.setTextSize(15);
+        battery.setTextColor(BLUE);
+        battery.setAllCaps(false);
+        battery.setStateListAnimator(null);
+        battery.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
+                rounded(CARD, 16, true), null));
+        pressFeedback(battery);
+        battery.setOnClickListener(v -> {
+            android.os.PowerManager pm =
+                    (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                Toast.makeText(this, "Ist schon ausgeschaltet", Toast.LENGTH_SHORT).show();
+            } else {
+                startActivity(new Intent(
+                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        android.net.Uri.parse("package:" + getPackageName())));
+            }
+        });
+        body.addView(battery, matchWrap(dp(8)));
+
+        // Technisches Log: eingeklappt, standardmäßig zu.
+        TextView details = new TextView(this);
+        details.setText("Details ▸");
+        details.setTextSize(13);
+        details.setTextColor(BLUE);
+        details.setPadding(0, dp(12), 0, 0);
+        logValue = new TextView(this);
+        logValue.setTextSize(11);
+        logValue.setTextColor(MUTED);
+        logValue.setTypeface(Typeface.MONOSPACE);
+        logValue.setLineSpacing(0, 1.35f);
+        logValue.setPadding(dp(14), dp(10), dp(14), dp(10));
+        logValue.setBackground(rounded(0xFFEFEDE6, 12, false));
+        logValue.setVisibility(View.GONE);
+        details.setOnClickListener(v -> {
+            boolean show = logValue.getVisibility() != View.VISIBLE;
+            logValue.setVisibility(show ? View.VISIBLE : View.GONE);
+            details.setText(show ? "Details ▾" : "Details ▸");
+            if (show) logValue.setText(prefs.getString("history",
+                    prefs.getString("last", "Noch keine Einträge.")));
+        });
+        body.addView(details);
+        body.addView(logValue, matchWrap(dp(6)));
+
+        // Fallback-Link: Website selbst bedienen, falls etwas klemmt.
+        TextView manual = new TextView(this);
+        manual.setText("Falls etwas klemmt: Portal manuell öffnen");
+        manual.setTextSize(12);
+        manual.setTextColor(MUTED);
+        manual.setPadding(0, dp(10), 0, 0);
+        manual.setOnClickListener(v -> showLogin(overlay.getVisibility() != View.VISIBLE));
+        body.addView(manual);
+
+        // Website als Vollbild-Overlay: nur wenn sie wirklich gebraucht wird.
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        CookieManager.getInstance().setAcceptCookie(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                setStatus("Einen Moment …");
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                boolean login = url.contains("signin") || url.contains("login");
+                if (login && loginPw != null) {
+                    driveLogin();
+                } else if (login) {
+                    showLogin(true);
+                    setStatus("Bitte einmal anmelden – danach läuft alles allein.");
+                } else {
+                    showLogin(false);
+                    loggedIn();
+                }
+            }
+        });
+
+        overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.VERTICAL);
+        overlay.setBackgroundColor(BG);
+        overlay.setVisibility(View.GONE);
+        LinearLayout overlayBar = new LinearLayout(this);
+        overlayBar.setOrientation(LinearLayout.HORIZONTAL);
+        overlayBar.setGravity(Gravity.CENTER_VERTICAL);
+        overlayBar.setBackgroundColor(BLUE);
+        overlayBar.setPadding(dp(16), dp(8), dp(16), dp(8));
+        TextView overlayTitle = new TextView(this);
+        overlayTitle.setText("ALDI-Portal");
+        overlayTitle.setTextSize(15);
+        overlayTitle.setTextColor(Color.WHITE);
+        overlayBar.addView(overlayTitle, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button close = new Button(this);
+        close.setText("Schließen");
+        close.setTextSize(13);
+        close.setTextColor(Color.WHITE);
+        close.setAllCaps(false);
+        close.setStateListAnimator(null);
+        close.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                rounded(0x33FFFFFF, 12, false), null));
+        close.setOnClickListener(v -> showLogin(false));
+        overlayBar.addView(close);
+        overlay.addView(overlayBar, matchWrap(0));
+        overlay.addView(web, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Alles unter der Kopfleiste ist scrollbar, damit unten nichts abgeschnitten wird.
+        android.widget.ScrollView scroller = new android.widget.ScrollView(this);
+        scroller.addView(body);
+        root.addView(scroller, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        android.widget.FrameLayout container = new android.widget.FrameLayout(this);
+        container.addView(root, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        container.addView(overlay, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(container);
+
+        updateChip();
+        web.loadUrl(MonitorService.PORTAL);
+
+        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_SMS,
+                    Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+
+        worker = new Thread(this::loop);
+        worker.start();
+    }
+
+    private void startLogin() {
+        String num = numField.getText().toString().trim();
+        String pw = pwField.getText().toString();
+        if (num.isEmpty() || pw.isEmpty()) {
+            Toast.makeText(this, "Rufnummer und Passwort eingeben", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        loginNum = num;
+        loginPw = pw;
+        loginSteps = 0;
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(pwField.getWindowToken(), 0);
+        setStatus("Anmeldung läuft …");
+        web.loadUrl(MonitorService.PORTAL);
+    }
+
+    // Füllt Nummer/Passwort unsichtbar in die ALDI-Anmeldeseite und klickt weiter.
+    private void driveLogin() {
+        if (loginPw == null) return;
+        if (loginSteps++ > 8) {
+            loginPw = null;
+            showLogin(true);
+            setStatus("Anmeldung stockt – bitte im Fenster selbst anmelden.");
+            return;
+        }
+        web.evaluateJavascript(jsFillLogin(loginNum, loginPw), result -> {
+            if (result.contains("otp")) {
+                askOtp();
+            } else {
+                setStatus("Fast fertig …");
+            }
+        });
+    }
+
+    private void askOtp() {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setHint("6-stelliger Code");
+        new AlertDialog.Builder(this)
+                .setTitle("Bestätigungscode")
+                .setMessage("ALDI hat dir eine SMS mit einem Code geschickt. Bitte eingeben:")
+                .setView(input)
+                .setPositiveButton("Bestätigen", (d, w) -> {
+                    String code = input.getText().toString().trim();
+                    if (!code.isEmpty()) {
+                        web.evaluateJavascript(MonitorService.jsFillOtp(code),
+                                r -> setStatus("Code eingetragen – einen Moment …"));
+                    }
+                })
+                .setNegativeButton("Abbrechen", null)
+                .show();
+    }
+
+    private void loggedIn() {
+        loginPw = null;
+        pwField.setText("");
+        loginCard.setVisibility(View.GONE);
+        loggedInRow.setVisibility(View.VISIBLE);
+        prefs.edit().putBoolean("loggedIn", true).apply();
+        setStatus("Alles automatisch – du musst nichts tun. Unter 1 GB wird das kostenlose +1 GB gebucht.");
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(pwField.getWindowToken(), 0);
+    }
+
+    private static String jsQuote(String s) {
+        return s.replace("\\", "\\\\").replace("'", "\\'");
+    }
+
+    private static String jsFillLogin(String num, String pw) {
+        return "(function(){"
+                + "var num='" + jsQuote(num) + "',pw='" + jsQuote(pw) + "';"
+                + "function setVal(el,v){"
+                + "var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
+                + "el.focus();setter.call(el,v);"
+                + "el.dispatchEvent(new Event('input',{bubbles:true}));"
+                + "el.dispatchEvent(new Event('change',{bubbles:true}));}"
+                + "function realClick(el){"
+                + "try{var r=el.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;"
+                + "var t=el.ownerDocument.elementFromPoint(x,y)||el;"
+                + "var opts={bubbles:true,cancelable:true,view:el.ownerDocument.defaultView,clientX:x,clientY:y};"
+                + "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(ev){"
+                + "var C=(ev.indexOf('pointer')===0&&el.ownerDocument.defaultView.PointerEvent)?el.ownerDocument.defaultView.PointerEvent:el.ownerDocument.defaultView.MouseEvent;"
+                + "t.dispatchEvent(new C(ev,opts));});"
+                + "}catch(e){el.click();}}"
+                + "var docs=[document];"
+                + "var fr=document.querySelectorAll('iframe');"
+                + "for(var i=0;i<fr.length;i++){try{var d=fr[i].contentDocument;if(d&&d.body)docs.push(d);}catch(e){}}"
+                + "var txt='';docs.forEach(function(d){txt+='\\n'+d.body.innerText;});"
+                + "if(/verify otp|verification code/i.test(txt))return JSON.stringify({state:'otp'});"
+                + "var filled=0;"
+                + "docs.forEach(function(d){"
+                + "[].slice.call(d.querySelectorAll('input')).forEach(function(i){"
+                + "if(i.offsetParent===null)return;"
+                + "var t=(i.type||'text').toLowerCase();"
+                + "if(t==='password'){if(i.value!==pw){setVal(i,pw);filled++;}return;}"
+                + "if(t==='checkbox'){if(!i.checked)i.click();return;}"
+                + "if((t==='text'||t==='tel'||t==='number'||t==='email')&&!i.value){setVal(i,num);filled++;}"
+                + "});});"
+                + "var hit=null;"
+                + "docs.forEach(function(d){"
+                + "[].slice.call(d.querySelectorAll('*')).forEach(function(el){"
+                + "var t=(el.innerText||'').trim().toLowerCase();"
+                + "if((t==='anmelden'||t==='weiter'||t==='einloggen')&&(!hit||t.length<hit[0].length))hit=[t,el];"
+                + "});});"
+                + "if(hit)realClick(hit[1]);"
+                + "return JSON.stringify({state:'filled',filled:filled,clicked:hit?hit[0]:null});"
+                + "})()";
+    }
+
+    private void setStatus(String s) {
+        statusValue.setText(s);
+    }
+
+    private TextView label(String s, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(12);
+        t.setTextColor(color);
+        t.setLetterSpacing(0.05f);
+        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        return t;
+    }
+
+    private TextView column(LinearLayout parent, String caption) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView value = new TextView(this);
+        value.setText("…");
+        value.setTextSize(22);
+        value.setTextColor(BLUE);
+        value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        col.addView(value);
+        TextView cap = new TextView(this);
+        cap.setText(caption);
+        cap.setTextSize(11);
+        cap.setTextColor(MUTED);
+        col.addView(cap);
+        parent.addView(col, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return value;
+    }
+
+    private void loop() {
+        int tick = 0;
+        while (running) {
+            long ping = measurePing();
+            double mbps = measureSpeed();
+            // Upload nur jede zweite Runde: kostet extra Daten.
+            double up = tick++ % 2 == 0 ? measureUpload() : -1;
+            if (mbps >= 0) {
+                speeds.addLast(mbps);
+                if (speeds.size() > 3) speeds.removeFirst();
+            }
+            Double[] a = speeds.toArray(new Double[0]);
+            Arrays.sort(a);
+            double med = a.length == 0 ? -1 : a[a.length / 2];
+            long rx = TrafficStats.getMobileRxBytes();
+            long tx = TrafficStats.getMobileTxBytes();
+            double gb = ((rx < 0 ? 0 : rx) + (tx < 0 ? 0 : tx)) / 1073741824.0;
+            final double shownMed = med;
+            final long shownPing = ping;
+            final double shownUp = up;
+            final double shownGb = gb;
+            runOnUiThread(() -> {
+                downValue.setText(shownMed < 0 ? "…" : String.format(Locale.GERMANY, "%.2f", shownMed));
+                upValue.setText(shownUp < 0 ? "…" : String.format(Locale.GERMANY, "%.2f", shownUp));
+                pingValue.setText(shownPing < 0 ? "…" : shownPing + " ms");
+                trafficValue.setText(String.format(Locale.GERMANY, "%.2f GB seit Neustart", shownGb));
+            });
+            try { Thread.sleep(30000); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    private long measurePing() {
+        try (Socket s = new Socket()) {
+            long t0 = System.nanoTime();
+            s.connect(new InetSocketAddress("1.1.1.1", 443), 5000);
+            return (System.nanoTime() - t0) / 1000000L;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private double measureSpeed() {
+        HttpURLConnection c = null;
+        try {
+            URL url = new URL("https://speed.cloudflare.com/__down?bytes=1000000");
+            c = (HttpURLConnection) url.openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(15000);
+            long t0 = System.nanoTime();
+            long bytes = 0;
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bytes += n;
+            }
+            double sec = (System.nanoTime() - t0) / 1e9;
+            if (sec <= 0 || bytes <= 0) return -1;
+            return bytes * 8.0 / sec / 1e6;
+        } catch (Exception e) {
+            return -1;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private double measureUpload() {
+        HttpURLConnection c = null;
+        try {
+            URL url = new URL("https://speed.cloudflare.com/__up");
+            c = (HttpURLConnection) url.openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(15000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(262144);
+            byte[] buf = new byte[16384];
+            long t0 = System.nanoTime();
+            try (java.io.OutputStream out = c.getOutputStream()) {
+                for (int sent = 0; sent < 262144; sent += buf.length) out.write(buf);
+            }
+            double sec = (System.nanoTime() - t0) / 1e9;
+            if (sec <= 0) return -1;
+            return 262144 * 8.0 / sec / 1e6;
+        } catch (Exception e) {
+            return -1;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private void pressFeedback(Button b) {
+        b.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(110).start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+                    break;
+            }
+            return false;
+        });
+    }
+
+    private void updateChip() {
+        boolean on = autoBox.isChecked();
+        autoChip.setText(on ? "AUTO · AN" : "AUTO · AUS");
+        autoChip.setTextColor(on ? BLUE : Color.WHITE);
+        autoChip.setBackground(rounded(on ? ORANGE : 0x33FFFFFF, 100, false));
+    }
+
+    private void showLogin(boolean show) {
+        // Solange die Website offen ist, unsere eigene Anmeldekarte ausblenden - zwei Logins nebeneinander verwirren.
+        loginCard.setVisibility(show || prefs.getBoolean("loggedIn", false) ? View.GONE : View.VISIBLE);
+        if (show && overlay.getVisibility() != View.VISIBLE) {
+            overlay.setAlpha(0f);
+            overlay.setVisibility(View.VISIBLE);
+            overlay.animate().alpha(1f).setDuration(200).start();
+        } else if (!show && overlay.getVisibility() == View.VISIBLE) {
+            overlay.animate().alpha(0f).setDuration(150)
+                    .withEndAction(() -> overlay.setVisibility(View.GONE)).start();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        String rest = prefs.getString("rest", null);
+        boolean loggedIn = prefs.getBoolean("loggedIn", false);
+        restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : (loggedIn ? "…" : "–"));
+        if (statusValue.getText().length() == 0) {
+            setStatus("Unter 1 GB wird das kostenlose +1 GB automatisch gebucht.");
+        }
+        if (prefs.getBoolean("loggedIn", false)) {
+            loginCard.setVisibility(View.GONE);
+            loggedInRow.setVisibility(View.VISIBLE);
+        }
+        logValue.setText(prefs.getString("last", ""));
+    }
+
+    @Override
+    protected void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        running = false;
+        if (worker != null) worker.interrupt();
+        super.onDestroy();
+    }
+}

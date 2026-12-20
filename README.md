@@ -1,0 +1,64 @@
+# ALDI-Nachbucher
+
+[![APK herunterladen](https://img.shields.io/badge/APK_Herunterladen-202B78?style=for-the-badge&logo=android&logoColor=white)](https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk)
+
+Deutsch · [English](README.en.md) · [العربية](README.ar.md)
+
+Eine kleine Android-App für ALDI-TALK-Kunden mit „Unendlich nachbuchen": Sie liest dein Restvolumen direkt aus dem Kundenportal und bucht automatisch das kostenlose +1 GB nach, sobald weniger als 1 GB übrig ist – im Hintergrund, ohne dass du die ALDI-TALK-App öffnen musst.
+
+## Warum es das gibt
+
+Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – aber nur, wenn du unter 1 GB bist und es selbst buchst. Wer das mehrmals am Tag braucht, tippt sich die Finger wund: App auf, Knopf suchen, Bestätigungscode abtippen. Diese App erledigt das für dich.
+
+## Funktionen
+
+- **Restvolumen** live aus dem ALDI-TALK-Kundenportal
+- **Automatisches Nachbuchen** des kostenlosen +1 GB unter 1 GB – Aufladen, Käufe, Optionen und Tarifwechsel sind hart gesperrt
+- **Bestätigungscode (OTP)**: liest sie bei Bedarf aus der SMS und trägt ihn ein
+- **Anmeldung über eigene Felder**: Rufnummer und Passwort werden unsichtbar in das Portal gespiegelt – das Passwort wird nie gespeichert
+- **Netz-Anzeige**: Download, Upload, Ping und Datenverbrauch
+- **Hintergrunddienst** mit Autostart nach einem Neustart
+
+## Wie es gebaut ist
+
+| Baustein | Aufgabe |
+| --- | --- |
+| `MainActivity` | Oberfläche: Restvolumen, Netzwerte, Anmeldefelder, Schalter |
+| `MonitorService` | Vordergrunddienst: unsichtbare WebView auf dem Kundenportal, prüft alle 2–15 Minuten (bei ausgeschaltetem Bildschirm seltener) und bucht bei Bedarf |
+
+Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder werden mit echten Input-Events gefüllt, Knöpfe mit einer vollen Pointer-Event-Kette gedrückt – so, wie ein Finger es täte. Der Bestätigungscode kommt aus der SMS-Inbox.
+
+## Berechtigungen
+
+| Berechtigung | Wofür |
+| --- | --- |
+| `INTERNET` | das ALDI-Portal |
+| `READ_SMS` | Bestätigungscode aus der SMS |
+| `FOREGROUND_SERVICE(_DATA_SYNC)` | die Überwachung im Hintergrund |
+| `POST_NOTIFICATIONS` | die Benachrichtigung des Dienstes |
+| `RECEIVE_BOOT_COMPLETED` | Autostart nach Neustart |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Dauerbetrieb unter Samsung erlauben |
+
+## Datenschutz
+
+Alles bleibt auf dem Gerät: kein Konto bei uns, kein Tracking, keine Analyse. Rufnummer und Passwort werden nur während der Anmeldung im Speicher gehalten und nie gespeichert oder protokolliert. Die App steht in keiner Verbindung zu ALDI oder ALDI TALK – sie nutzt nur das offizielle Kundenportal, in das du dich selbst anmeldest.
+
+## Selbst bauen
+
+Du brauchst JDK 17, die Android-Build-Tools (`aapt2`, `d8`, `apksigner`) und ein `android.jar`. Ohne Gradle:
+
+1. Ressourcen kompilieren: `aapt2 compile --dir res -o res.zip`
+2. Verknüpfen: `aapt2 link -I android.jar --manifest AndroidManifest.xml -o base.apk res.zip`
+3. Java übersetzen: `javac --release 8 -classpath android.jar -d classes $(find java -name '*.java')`
+4. Dexen: `d8 --min-api 26 --lib android.jar --output dex $(find classes -name '*.class')`
+5. `classes.dex` in `base.apk` packen und mit `apksigner` signieren
+
+`app.properties` enthält `versionCode`, `versionName` und `minSdk`.
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).
+
+---
+
+Made with passion by Buddy
