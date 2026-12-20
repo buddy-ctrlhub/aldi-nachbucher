@@ -403,11 +403,26 @@ public class MainActivity extends Activity {
             if (SmsNotifyListener.enabled(this)) {
                 Toast.makeText(this, "Ist schon erlaubt", Toast.LENGTH_SHORT).show();
             } else {
+                prefs.edit().putBoolean("askedAccess", true).apply();
                 startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
             }
         });
         body.addView(notificationAccessBtn, matchWrap(dp(8)));
         refreshNotificationAccess();
+
+        // Anleitung + Direktsprung: Android (Xiaomi, HyperOS, Play Protect) blockt
+        // sonst die Installation oder den Benachrichtigungszugriff.
+        Button help = new Button(this);
+        help.setText("Android blockt? Anleitung & Direktsprung");
+        help.setTextSize(15);
+        help.setTextColor(BLUE);
+        help.setAllCaps(false);
+        help.setStateListAnimator(null);
+        help.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
+                rounded(CARD, 16, true), null));
+        pressFeedback(help);
+        help.setOnClickListener(v -> showHelpDialog());
+        body.addView(help, matchWrap(dp(8)));
 
         worker = new Thread(this::loop);
         worker.start();
@@ -695,6 +710,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshNotificationAccess();
+        if (prefs.getBoolean("askedAccess", false) && !SmsNotifyListener.enabled(this)) {
+            prefs.edit().putBoolean("askedAccess", false).apply();
+            Toast.makeText(this, "Noch nicht erlaubt – „Android blockt? Anleitung“ hilft.",
+                    Toast.LENGTH_LONG).show();
+        }
         String rest = prefs.getString("rest", null);
         boolean loggedIn = prefs.getBoolean("loggedIn", false);
         restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : (loggedIn ? "…" : "–"));
@@ -708,12 +728,51 @@ public class MainActivity extends Activity {
         logValue.setText(prefs.getString("last", ""));
     }
 
+    // Öffnet die App-Info: dort gibt es bei Xiaomi/HyperOS oben rechts die drei
+    // Punkte mit "Eingeschränkte Einstellungen zulassen".
+    private void openAppInfo() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            Toast.makeText(this, "App-Info ließ sich nicht öffnen", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openNotificationSettings() {
+        try {
+            startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+        } catch (Exception e) {
+            Toast.makeText(this, "Einstellungen ließen sich nicht öffnen", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showHelpDialog() {
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("Wenn Android die App blockt");
+        b.setMessage("Xiaomi / HyperOS / Play Protect:\n\n"
+                + "1. Tippe unten auf „App-Info öffnen“.\n"
+                + "2. Oben rechts die drei Punkte ⋮ antippen.\n"
+                + "3. „Eingeschränkte Einstellungen zulassen“ wählen.\n"
+                + "4. Danach „Benachrichtigungszugriff“ erlauben.\n\n"
+                + "Kommt beim Installieren eine Play-Protect-Warnung: „Mehr Details“ "
+                + "→ „Trotzdem installieren“.\n\n"
+                + "Ohne Benachrichtigungszugriff läuft die App auch – den SMS-Code "
+                + "tippst du dann selbst ein.");
+        b.setPositiveButton("App-Info öffnen", (d, w) -> openAppInfo());
+        b.setNeutralButton("Benachrichtigungen", (d, w) -> openNotificationSettings());
+        b.setNegativeButton("Schließen", null);
+        b.show();
+    }
+
     // Zeigt am Knopf, ob der Benachrichtigungszugriff schon aktiv ist.
     private void refreshNotificationAccess() {
         if (notificationAccessBtn == null) return;
-        notificationAccessBtn.setText(SmsNotifyListener.enabled(this)
+        boolean on = SmsNotifyListener.enabled(this);
+        notificationAccessBtn.setText(on
                 ? "Benachrichtigungszugriff aktiv ✓"
                 : "Benachrichtigungszugriff erlauben (für den SMS-Code)");
+        if (on) prefs.edit().putBoolean("askedAccess", false).apply();
     }
 
     @Override
