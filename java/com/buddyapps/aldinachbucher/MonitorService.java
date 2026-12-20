@@ -110,7 +110,9 @@ public class MonitorService extends Service {
     private long otpSince;
     private boolean needsLogin;
     private int checkTries;
-    private android.view.WindowManager windowManager;
+    private android.hardware.display.VirtualDisplay virtualDisplay;
+    private android.media.ImageReader screenReader;
+    private android.app.Presentation presentation;
 
     @Override
     public void onCreate() {
@@ -121,21 +123,29 @@ public class MonitorService extends Service {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,
                 getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW));
         web = new WebView(this);
-        // Ohne Fenster rendert die Seite nicht (kein Text, kein innerText) - darum
-        // hängt die WebView an einem unsichtbaren 1x1-Pixel-Overlay.
+        // Die Seite braucht ein echtes Fenster, sonst rendert sie nicht (kein Text).
+        // Statt eines unsichtbaren Overlays („Über anderen Apps anzeigen“ – genau das
+        // meckert Play Protect bei fremden Apps an) läuft die WebView auf einem
+        // eigenen virtuellen Bildschirm. Dafür braucht die App keine Berechtigung.
         try {
-            windowManager = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
-            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
-                    1, 1,
-                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                    android.graphics.PixelFormat.TRANSLUCENT);
-            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
-            windowManager.addView(web, lp);
+            android.hardware.display.DisplayManager dm =
+                    (android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE);
+            screenReader = android.media.ImageReader.newInstance(1080, 1920,
+                    android.graphics.PixelFormat.RGBA_8888, 2);
+            virtualDisplay = dm.createVirtualDisplay("aldi-check", 1080, 1920,
+                    getResources().getDisplayMetrics().densityDpi,
+                    screenReader.getSurface(), 0, null, null);
+            android.view.Display display = virtualDisplay != null ? virtualDisplay.getDisplay() : null;
+            if (display == null) throw new IllegalStateException("kein virtueller Bildschirm");
+            android.content.Context themed = new android.view.ContextThemeWrapper(
+                    this, android.R.style.Theme_DeviceDefault_Dialog);
+            presentation = new android.app.Presentation(themed, display);
+            presentation.setContentView(web, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            presentation.show();
         } catch (Exception e) {
-            windowManager = null;
-            log("Overlay nicht erlaubt – bitte 'Über anderen Apps anzeigen' erlauben");
+            log("Hintergrund-Anzeige fehlgeschlagen: " + e);
         }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -288,8 +298,14 @@ public class MonitorService extends Service {
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (web != null) {
-            if (windowManager != null) {
-                try { windowManager.removeView(web); } catch (Exception ignored) { }
+            if (presentation != null) {
+                try { presentation.dismiss(); } catch (Exception ignored) { }
+            }
+            if (virtualDisplay != null) {
+                try { virtualDisplay.release(); } catch (Exception ignored) { }
+            }
+            if (screenReader != null) {
+                try { screenReader.close(); } catch (Exception ignored) { }
             }
             web.destroy();
         }

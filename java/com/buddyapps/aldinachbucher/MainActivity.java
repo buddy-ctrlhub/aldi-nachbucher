@@ -281,21 +281,6 @@ public class MainActivity extends Activity {
         });
         body.addView(battery, matchWrap(dp(8)));
 
-        // Unsichtbares Overlay: nur damit die Hintergrund-WebView die Seite rendern darf.
-        Button overlayBtn = new Button(this);
-        overlayBtn.setText("Über anderen Apps anzeigen erlauben");
-        overlayBtn.setTextSize(15);
-        overlayBtn.setTextColor(BLUE);
-        overlayBtn.setAllCaps(false);
-        overlayBtn.setStateListAnimator(null);
-        overlayBtn.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
-                rounded(CARD, 16, true), null));
-        pressFeedback(overlayBtn);
-        overlayBtn.setOnClickListener(v -> startActivity(new Intent(
-                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:" + getPackageName()))));
-        body.addView(overlayBtn, matchWrap(dp(8)));
-
         // Technisches Log: eingeklappt, standardmäßig zu.
         TextView details = new TextView(this);
         details.setText("Details ▸");
