@@ -1,0 +1,14 @@
+A small app for ALDI TALK customers on "Unendlich nachbuchen" (endless re-booking): it reads your remaining volume from the customer portal and books the free +1 GB for you as soon as less than 1 GB is left - in the background, without opening the ALDI TALK app.
+
+ALDI TALK hands out unlimited free 1 GB top-ups on that tariff, but only when you are below 1 GB and book them yourself. This app does that for you: under 1 GB it taps the free "+1 GB" in the portal. Charging credit, purchases, paid options and tariff changes are hard-blocked - the app only ever clicks the free volume.
+
+Features:
+- Remaining volume, live from the ALDI TALK customer portal
+- Automatic booking of the free +1 GB below 1 GB
+- Confirmation code (OTP) read from the SMS notification, or typed in by hand
+- Login in the app's own fields - the password is never stored
+- Network display: download, upload, ping and data usage
+- Background service with autostart after a reboot
+- Built-in help when Android (Xiaomi, HyperOS, Play Protect) blocks restricted settings
+
+The app is unofficial and not affiliated with ALDI TALK. No ads, no tracking.

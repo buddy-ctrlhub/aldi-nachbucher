@@ -1,0 +1,14 @@
+Kleine App für ALDI-TALK-Kunden mit „Unendlich nachbuchen": Sie liest das Restvolumen im Kundenportal und bucht das kostenlose +1 GB automatisch, sobald unter 1 GB übrig ist – im Hintergrund, ohne die ALDI-TALK-App zu öffnen.
+
+ALDI TALK gibt bei diesem Tarif unbegrenzt oft 1 GB gratis – aber nur, wenn du unter 1 GB bist und selbst nachbuchst. Das erledigt die App: Unter 1 GB tippt sie das kostenlose „+1 GB" im Kundenportal. Aufladen, Käufe, bezahlte Optionen und Tarifwechsel sind hart gesperrt – sie klickt nur das Gratis-Volumen.
+
+Funktionen:
+- Restvolumen live aus dem ALDI-TALK-Kundenportal
+- Automatisches Buchen des kostenlosen +1 GB unter 1 GB
+- Bestätigungscode (OTP) aus der SMS-Benachrichtigung oder von Hand
+- Anmeldung in eigenen Feldern – das Passwort wird nie gespeichert
+- Netz-Anzeige: Download, Upload, Ping und Datenverbrauch
+- Hintergrunddienst mit Autostart nach Neustart
+- Eingebaute Hilfe, wenn Android (Xiaomi, HyperOS, Play Protect) eingeschränkte Einstellungen blockt
+
+Die App ist inoffiziell und gehört nicht zu ALDI TALK. Keine Werbung, kein Tracking.

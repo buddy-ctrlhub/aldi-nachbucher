@@ -1,0 +1,2 @@
+- Anleitung „Wenn Android blockt" mit Direktsprung in die App-Info
+- Benachrichtigungszugriff weiterhin optional: SMS-Code geht auch von Hand
