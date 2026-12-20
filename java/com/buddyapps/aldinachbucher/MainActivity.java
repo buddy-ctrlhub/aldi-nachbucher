@@ -199,11 +199,15 @@ public class MainActivity extends Activity {
         numField.setHint("Rufnummer");
         numField.setInputType(InputType.TYPE_CLASS_PHONE);
         numField.setTextSize(16);
+        numField.setTextColor(INK);
+        numField.setHintTextColor(MUTED);
         loginCard.addView(numField);
         pwField = new EditText(this);
         pwField.setHint("Passwort");
         pwField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         pwField.setTextSize(16);
+        pwField.setTextColor(INK);
+        pwField.setHintTextColor(MUTED);
         loginCard.addView(pwField);
         Button doLogin = new Button(this);
         doLogin.setText("Anmelden");
@@ -275,6 +279,21 @@ public class MainActivity extends Activity {
             }
         });
         body.addView(battery, matchWrap(dp(8)));
+
+        // Unsichtbares Overlay: nur damit die Hintergrund-WebView die Seite rendern darf.
+        Button overlayBtn = new Button(this);
+        overlayBtn.setText("Über anderen Apps anzeigen erlauben");
+        overlayBtn.setTextSize(15);
+        overlayBtn.setTextColor(BLUE);
+        overlayBtn.setAllCaps(false);
+        overlayBtn.setStateListAnimator(null);
+        overlayBtn.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
+                rounded(CARD, 16, true), null));
+        pressFeedback(overlayBtn);
+        overlayBtn.setOnClickListener(v -> startActivity(new Intent(
+                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:" + getPackageName()))));
+        body.addView(overlayBtn, matchWrap(dp(8)));
 
         // Technisches Log: eingeklappt, standardmäßig zu.
         TextView details = new TextView(this);
@@ -407,21 +426,32 @@ public class MainActivity extends Activity {
     }
 
     // Füllt Nummer/Passwort unsichtbar in die ALDI-Anmeldeseite und klickt weiter.
+    // Die Seite rendert ihr Formular asynchron, daher mit Verzögerung und Wiederholung.
     private void driveLogin() {
         if (loginPw == null) return;
-        if (loginSteps++ > 8) {
+        if (loginSteps++ > 20) {
             loginPw = null;
             showLogin(true);
             setStatus("Anmeldung stockt – bitte im Fenster selbst anmelden.");
             return;
         }
-        web.evaluateJavascript(jsFillLogin(loginNum, loginPw), result -> {
-            if (result.contains("otp")) {
-                askOtp();
-            } else {
-                setStatus("Fast fertig …");
-            }
-        });
+        ui.postDelayed(() -> {
+            if (loginPw == null) return;
+            web.evaluateJavascript(jsFillLogin(loginNum, loginPw), result -> {
+                prefs.edit().putString("last", "Login-Schritt: " + result).apply();
+                if (result.contains("otp")) {
+                    askOtp();
+                    return;
+                }
+                boolean idle = result.contains("\"filled\":0") && result.contains("\"clicked\":null");
+                if (idle && loginSteps < 20) {
+                    // Formular noch nicht da: gleiche Seite erneut versuchen.
+                    driveLogin();
+                } else {
+                    setStatus("Fast fertig …");
+                }
+            });
+        }, 2500);
     }
 
     private void askOtp() {

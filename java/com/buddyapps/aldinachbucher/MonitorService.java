@@ -76,7 +76,7 @@ public class MonitorService extends Service {
             + "}"
             + "var clicked=null;"
             + "if(hit){realClick(hit);if(hit.parentElement)realClick(hit.parentElement);clicked=norm(hit.innerText);}"
-            + "return JSON.stringify({rest:rest,clicked:clicked,otp:otp,cands:cands});"
+            + "return JSON.stringify({rest:rest,clicked:clicked,otp:otp,cands:cands,url:location.href,len:txt.length});"
             + "})()";
 
     // Trägt den 6-stelligen Code in die OTP-Felder ein (native Setter für React-Seiten)
@@ -108,6 +108,8 @@ public class MonitorService extends Service {
     private SharedPreferences logPrefs;
     private int otpAttempts;
     private boolean needsLogin;
+    private int checkTries;
+    private android.view.WindowManager windowManager;
 
     @Override
     public void onCreate() {
@@ -118,6 +120,22 @@ public class MonitorService extends Service {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,
                 getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW));
         web = new WebView(this);
+        // Ohne Fenster rendert die Seite nicht (kein Text, kein innerText) - darum
+        // hängt die WebView an einem unsichtbaren 1x1-Pixel-Overlay.
+        try {
+            windowManager = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                    1, 1,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            windowManager.addView(web, lp);
+        } catch (Exception e) {
+            windowManager = null;
+            log("Overlay nicht erlaubt – bitte 'Über anderen Apps anzeigen' erlauben");
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -126,7 +144,11 @@ public class MonitorService extends Service {
             public void onPageFinished(WebView view, String url) {
                 needsLogin = url.contains("signin") || url.contains("login");
                 log(needsLogin ? "Nicht angemeldet – bitte in der App anmelden" : "Seite geladen");
-                if (!needsLogin) handler.postDelayed(MonitorService.this::runCheck, 4000);
+                if (!needsLogin) {
+                    // Die Portal-Daten kommen erst nach dem Seitenaufbau.
+                    checkTries = 0;
+                    handler.postDelayed(MonitorService.this::runCheck, 8000);
+                }
             }
         });
     }
@@ -201,11 +223,17 @@ public class MonitorService extends Service {
                     else if (value < 1.0) log("Unter 1 GB – Nachbuchen-Knopf noch nicht gefunden, neuer Versuch");
                     else log(String.format(java.util.Locale.GERMANY, "Rest: %.2f GB – noch genug übrig", value));
                 } else if (!needsLogin) {
-                    log("ALDI-Portal antwortet nicht – neuer Versuch in 5 Minuten");
-                    // Wartung/Server down: öfter erneut anklopfen statt 15 Minuten warten -
-                    // so packt sie es direkt nach Ende der Wartung.
-                    handler.removeCallbacks(tick);
-                    handler.postDelayed(tick, 5 * 60 * 1000L);
+                    if (checkTries++ < 2) {
+                        // Seite evtl. noch am Rendern: gleiche Seite gleich nochmal prüfen.
+                        log("Restvolumen noch nicht lesbar – prüfe erneut …");
+                        handler.postDelayed(this::runCheck, 6000);
+                    } else {
+                        log("ALDI-Portal antwortet nicht – neuer Versuch in 5 Minuten");
+                        // Wartung/Server down: öfter erneut anklopfen statt 15 Minuten warten -
+                        // so packt sie es direkt nach Ende der Wartung.
+                        handler.removeCallbacks(tick);
+                        handler.postDelayed(tick, 5 * 60 * 1000L);
+                    }
                 }
             } catch (Exception e) {
                 log("Prüfung fehlgeschlagen – neuer Versuch läuft");
@@ -263,7 +291,12 @@ public class MonitorService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        if (web != null) web.destroy();
+        if (web != null) {
+            if (windowManager != null) {
+                try { windowManager.removeView(web); } catch (Exception ignored) { }
+            }
+            web.destroy();
+        }
         super.onDestroy();
     }
 
