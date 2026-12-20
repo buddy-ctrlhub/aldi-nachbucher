@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private TextView upValue;
     private TextView pingValue;
     private TextView trafficValue;
+    private Button notificationAccessBtn;
     private LinearLayout loginCard;
     private LinearLayout loggedInRow;
     private EditText numField;
@@ -400,10 +401,28 @@ public class MainActivity extends Activity {
         updateChip();
         web.loadUrl(MonitorService.PORTAL);
 
-        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.READ_SMS,
-                    Manifest.permission.POST_NOTIFICATIONS}, 1);
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
+
+        notificationAccessBtn = new Button(this);
+        notificationAccessBtn.setText("Benachrichtigungszugriff erlauben (für den SMS-Code)");
+        notificationAccessBtn.setTextSize(15);
+        notificationAccessBtn.setTextColor(BLUE);
+        notificationAccessBtn.setAllCaps(false);
+        notificationAccessBtn.setStateListAnimator(null);
+        notificationAccessBtn.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
+                rounded(CARD, 16, true), null));
+        pressFeedback(notificationAccessBtn);
+        notificationAccessBtn.setOnClickListener(v -> {
+            if (SmsNotifyListener.enabled(this)) {
+                Toast.makeText(this, "Ist schon erlaubt", Toast.LENGTH_SHORT).show();
+            } else {
+                startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            }
+        });
+        body.addView(notificationAccessBtn, matchWrap(dp(8)));
+        refreshNotificationAccess();
 
         worker = new Thread(this::loop);
         worker.start();
@@ -690,6 +709,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        refreshNotificationAccess();
         String rest = prefs.getString("rest", null);
         boolean loggedIn = prefs.getBoolean("loggedIn", false);
         restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : (loggedIn ? "…" : "–"));
@@ -701,6 +721,14 @@ public class MainActivity extends Activity {
             loggedInRow.setVisibility(View.VISIBLE);
         }
         logValue.setText(prefs.getString("last", ""));
+    }
+
+    // Zeigt am Knopf, ob der Benachrichtigungszugriff schon aktiv ist.
+    private void refreshNotificationAccess() {
+        if (notificationAccessBtn == null) return;
+        notificationAccessBtn.setText(SmsNotifyListener.enabled(this)
+                ? "Benachrichtigungszugriff aktiv ✓"
+                : "Benachrichtigungszugriff erlauben (für den SMS-Code)");
     }
 
     @Override

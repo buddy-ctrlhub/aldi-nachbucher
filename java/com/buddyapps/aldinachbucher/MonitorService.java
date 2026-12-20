@@ -107,6 +107,7 @@ public class MonitorService extends Service {
     private Handler handler;
     private SharedPreferences logPrefs;
     private int otpAttempts;
+    private long otpSince;
     private boolean needsLogin;
     private int checkTries;
     private android.view.WindowManager windowManager;
@@ -207,6 +208,7 @@ public class MonitorService extends Service {
                 if (result.contains("\"otp\":true")) {
                     log("ALDI fragt einen Bestätigungscode – wird aus der SMS eingetragen");
                     otpAttempts = 0;
+                    otpSince = System.currentTimeMillis();
                     tryFillOtp();
                     return;
                 }
@@ -241,13 +243,14 @@ public class MonitorService extends Service {
         });
     }
 
-    // Der OTP-Code kommt per SMS an dieselbe SIM - hier lesen und eintragen,
-    // bis zu 2 Minuten lang; danach bleibt die Seite für manuelle Eingabe offen.
+    // Der Code kommt per SMS an dieselbe SIM. Gelesen wird er aus der
+    // Benachrichtigung (SmsNotifyListener) - ohne SMS-Berechtigung, damit
+    // Play Protect die App nicht als SMS-Dieb einstuft.
     private void tryFillOtp() {
         String code = latestOtp();
         if (code == null) {
             if (otpAttempts++ < 24) {
-                log("OTP: noch keine SMS da, warte …");
+                log("OTP: warte auf die SMS …");
                 handler.postDelayed(this::tryFillOtp, 5000);
             } else {
                 log("OTP: keine SMS gefunden – bitte Code selbst eintippen");
@@ -257,23 +260,16 @@ public class MonitorService extends Service {
         web.evaluateJavascript(jsFillOtp(code), result -> log("OTP eingetragen: " + result));
     }
 
-    // Neueste 6-stellige Code-SMS der letzten 10 Minuten.
+    // Code, den der Benachrichtigungsdienst seit dem Öffnen der Code-Seite gesehen hat.
     private String latestOtp() {
-        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return null;
-        long since = System.currentTimeMillis() - 10 * 60 * 1000;
-        try (Cursor c = getContentResolver().query(Telephony.Sms.CONTENT_URI,
-                new String[]{"body"}, "date >= ?", new String[]{String.valueOf(since)},
-                "date DESC")) {
-            Pattern p = Pattern.compile("(?<!\\d)(\\d{6})(?!\\d)");
-            int seen = 0;
-            while (c != null && c.moveToNext() && seen++ < 10) {
-                String body = c.getString(0);
-                Matcher m = p.matcher(body);
-                if (m.find() && body.toLowerCase().contains("aldi")) return m.group(1);
-            }
-        } catch (Exception ignored) {
+        SharedPreferences p = getSharedPreferences(SmsNotifyListener.PREFS, MODE_PRIVATE);
+        String code = p.getString("code", null);
+        long at = p.getLong("at", 0);
+        if (code == null || at < otpSince - 5000 || System.currentTimeMillis() - at > 10 * 60 * 1000L) {
+            return null;
         }
-        return null;
+        p.edit().remove("code").apply();
+        return code;
     }
 
     private void log(String line) {
