@@ -21,10 +21,13 @@ public class SmsNotifyListener extends NotificationListenerService {
 
     static final String PREFS = "aldi_notify";
     private static final Pattern CODE = Pattern.compile("(?<!\\d)(\\d{4,8})(?!\\d)");
+    // Bevorzugt die Zahl direkt neben „Code/OTP" - sonst landet z. B. eine Jahreszahl im Feld.
+    private static final Pattern CODE_NEAR_KEYWORD = Pattern.compile(
+            "(?i)(?:code|otp|bestätigung|bestatigung|verifizierung)[^0-9]{0,20}(\\d{4,8})(?!\\d)");
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        if (sbn == null) return;
+        if (sbn == null || getPackageName().equals(sbn.getPackageName())) return;
         Notification n = sbn.getNotification();
         if (n == null || n.extras == null) return;
         Bundle x = n.extras;
@@ -43,22 +46,19 @@ public class SmsNotifyListener extends NotificationListenerService {
                 || text.toLowerCase().contains("aldi");
         if (!smsLike) return;
 
-        Matcher m = CODE.matcher(text);
-        if (!m.find()) return;
+        String code = findCode(text);
+        if (code == null) return;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putString("code", m.group(1))
+                .putString("code", code)
                 .putLong("at", System.currentTimeMillis())
                 .apply();
     }
 
-    @Override
-    public void onListenerConnected() {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("on", true).apply();
-    }
-
-    @Override
-    public void onListenerDisconnected() {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("on", false).apply();
+    private static String findCode(String text) {
+        Matcher m = CODE_NEAR_KEYWORD.matcher(text);
+        if (m.find()) return m.group(1);
+        m = CODE.matcher(text);
+        return m.find() ? m.group(1) : null;
     }
 
     private static void append(StringBuilder sb, CharSequence c) {

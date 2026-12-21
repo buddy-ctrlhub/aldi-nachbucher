@@ -1,6 +1,5 @@
 package com.buddyapps.aldinachbucher;
 
-import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -8,18 +7,12 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.provider.Telephony;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Vordergrunddienst: hält eine unsichtbare WebView auf dem ALDI-TALK-Portal und
@@ -82,8 +75,10 @@ public class MonitorService extends Service {
     // Trägt den 6-stelligen Code in die OTP-Felder ein (native Setter für React-Seiten)
     // und drückt "Verify OTP".
     static String jsFillOtp(String code) {
+        // Nur Ziffern: der Code wird in JavaScript eingesetzt, alles andere wäre eine Lücke.
+        String digits = code == null ? "" : code.replaceAll("[^0-9]", "");
         return "(function(){"
-                + "var code='" + code + "';"
+                + "var code='" + digits + "';"
                 + "var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
                 + "var inputs=[].slice.call(document.querySelectorAll('input'));"
                 + "var fields=inputs.filter(function(i){return i.offsetParent!==null&&(i.maxLength===1||i.type==='tel'||i.type==='number'||i.type==='text');});"
@@ -110,6 +105,8 @@ public class MonitorService extends Service {
     private long otpSince;
     private boolean needsLogin;
     private int checkTries;
+    // Verhindert, dass ein neuer Seitenaufruf den laufenden Check überholt.
+    private long loadStartedAt;
     private android.hardware.display.VirtualDisplay virtualDisplay;
     private android.media.ImageReader screenReader;
     private android.app.Presentation presentation;
@@ -153,6 +150,7 @@ public class MonitorService extends Service {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                loadStartedAt = 0;
                 needsLogin = url.contains("signin") || url.contains("login");
                 log(needsLogin ? "Nicht angemeldet – bitte in der App anmelden" : "Seite geladen");
                 if (!needsLogin) {
@@ -167,6 +165,12 @@ public class MonitorService extends Service {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
+            // Läuft noch ein Ladevorgang (oder hängt er), nicht überholen.
+            if (loadStartedAt > 0 && System.currentTimeMillis() - loadStartedAt < 3 * 60 * 1000L) {
+                handler.postDelayed(this, 60 * 1000L);
+                return;
+            }
+            loadStartedAt = System.currentTimeMillis();
             // Die Portal-Daten kommen erst nach dem Seitenaufbau.
             web.loadUrl(PORTAL);
             handler.postDelayed(this, nextDelay());

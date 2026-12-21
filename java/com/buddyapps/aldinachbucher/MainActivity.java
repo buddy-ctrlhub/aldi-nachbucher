@@ -53,9 +53,11 @@ public class MainActivity extends Activity {
     private static final int INK = 0xFF202B78;
     private static final int BLUE = 0xFF202B78;
     private static final int ORANGE = 0xFFEF7C1C;
+    // Dunkleres Orange nur für Text auf hellem Grund: das Marken-Orange erreicht dort keine 4.5:1.
+    private static final int ORANGE_INK = 0xFFB45309;
     private static final int MUTED = 0xFF525252;
     private static final int LINE = 0xFFE1E6F9;
-    private static final int GREEN = 0xFF1F8A4C;
+    private static final int GREEN = 0xFF166534;
 
     private WebView web;
     private LinearLayout overlay;
@@ -76,6 +78,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
 
     private volatile boolean running = true;
+    // Nur messen, solange die App sichtbar ist - sonst zieht der Speedtest im Hintergrund Daten.
+    private volatile boolean visible;
     private Thread worker;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     // Median der letzten 3 Messungen: einzelne Werte springen zu stark.
@@ -145,7 +149,7 @@ public class MainActivity extends Activity {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setPadding(dp(20), dp(16), dp(20), dp(18));
         hero.setBackground(rounded(CARD, 22, true));
-        hero.addView(label("RESTVOLUMEN", ORANGE));
+        hero.addView(label("RESTVOLUMEN", ORANGE_INK));
         restValue = new TextView(this);
         restValue.setTextSize(52);
         restValue.setTextColor(BLUE);
@@ -180,7 +184,8 @@ public class MainActivity extends Activity {
         Button check = new Button(this);
         check.setText("Jetzt nachbuchen");
         check.setTextSize(17);
-        check.setTextColor(Color.WHITE);
+        // Blau statt Weiß: Weiß auf Orange erreicht nur 2.8:1.
+        check.setTextColor(BLUE);
         check.setAllCaps(false);
         check.setStateListAnimator(null);
         check.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
@@ -386,7 +391,8 @@ public class MainActivity extends Activity {
         updateChip();
         web.loadUrl(MonitorService.PORTAL);
 
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
 
@@ -504,7 +510,9 @@ public class MainActivity extends Activity {
     }
 
     private static String jsQuote(String s) {
-        return s.replace("\\", "\\\\").replace("'", "\\'");
+        return s.replace("\\", "\\\\").replace("'", "\\'")
+                .replace("\n", "\\n").replace("\r", "\\r")
+                .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
     }
 
     private static String jsFillLogin(String num, String pw) {
@@ -584,6 +592,10 @@ public class MainActivity extends Activity {
     private void loop() {
         int tick = 0;
         while (running) {
+            if (!visible) {
+                try { Thread.sleep(2000); } catch (InterruptedException e) { return; }
+                continue;
+            }
             long ping = measurePing();
             double mbps = measureSpeed();
             // Upload nur jede zweite Runde: kostet extra Daten.
@@ -709,6 +721,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         refreshNotificationAccess();
         if (prefs.getBoolean("askedAccess", false) && !SmsNotifyListener.enabled(this)) {
             prefs.edit().putBoolean("askedAccess", false).apply();
@@ -777,6 +790,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        visible = false;
         CookieManager.getInstance().flush();
         super.onPause();
     }

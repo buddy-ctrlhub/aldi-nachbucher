@@ -14,7 +14,7 @@ With "Unendlich nachbuchen", ALDI TALK gives you unlimited free 1 GB top-ups –
 
 - **Remaining volume** live from the ALDI TALK customer portal
 - **Automatic booking** of the free +1 GB below 1 GB – top-ups, purchases, options and tariff changes are hard-blocked
-- **Confirmation code (OTP)**: reads it from the SMS when needed and fills it in
+- **Confirmation code (OTP)**: reads it from the SMS notification when needed and fills it in
 - **Login in its own fields**: phone number and password are mirrored invisibly into the portal – the password is never stored
 - **Network display**: download, upload, ping and data usage
 - **Background service** with autostart after a reboot
@@ -26,14 +26,14 @@ With "Unendlich nachbuchen", ALDI TALK gives you unlimited free 1 GB top-ups –
 | `MainActivity` | UI: remaining volume, network values, login fields, switch |
 | `MonitorService` | foreground service: hidden WebView on the customer portal, checks every 2–15 minutes (less often with the screen off) and books when needed |
 
-Login and booking run through JavaScript in the WebView: form fields are filled with real input events, buttons are pressed with a full pointer event chain – the way a finger would. The confirmation code comes from the SMS inbox.
+Login and booking run through JavaScript in the WebView: form fields are filled with real input events, buttons are pressed with a full pointer event chain – the way a finger would. The confirmation code comes from the SMS notification.
 
 ## Permissions
 
 | Permission | Why |
 | --- | --- |
 | `INTERNET` | the ALDI portal |
-| `READ_SMS` | the confirmation code from the SMS |
+| Notification access | the confirmation code from the SMS notification |
 | `FOREGROUND_SERVICE(_DATA_SYNC)` | watching in the background |
 | `POST_NOTIFICATIONS` | the service notification |
 | `RECEIVE_BOOT_COMPLETED` | autostart after reboot |

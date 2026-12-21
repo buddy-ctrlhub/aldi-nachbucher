@@ -14,7 +14,7 @@ Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – a
 
 - **Restvolumen** live aus dem ALDI-TALK-Kundenportal
 - **Automatisches Nachbuchen** des kostenlosen +1 GB unter 1 GB – Aufladen, Käufe, Optionen und Tarifwechsel sind hart gesperrt
-- **Bestätigungscode (OTP)**: liest sie bei Bedarf aus der SMS und trägt ihn ein
+- **Bestätigungscode (OTP)**: liest sie bei Bedarf aus der SMS-Benachrichtigung und trägt ihn ein
 - **Anmeldung über eigene Felder**: Rufnummer und Passwort werden unsichtbar in das Portal gespiegelt – das Passwort wird nie gespeichert
 - **Netz-Anzeige**: Download, Upload, Ping und Datenverbrauch
 - **Hintergrunddienst** mit Autostart nach einem Neustart
@@ -26,14 +26,14 @@ Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – a
 | `MainActivity` | Oberfläche: Restvolumen, Netzwerte, Anmeldefelder, Schalter |
 | `MonitorService` | Vordergrunddienst: unsichtbare WebView auf dem Kundenportal, prüft alle 2–15 Minuten (bei ausgeschaltetem Bildschirm seltener) und bucht bei Bedarf |
 
-Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder werden mit echten Input-Events gefüllt, Knöpfe mit einer vollen Pointer-Event-Kette gedrückt – so, wie ein Finger es täte. Der Bestätigungscode kommt aus der SMS-Inbox.
+Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder werden mit echten Input-Events gefüllt, Knöpfe mit einer vollen Pointer-Event-Kette gedrückt – so, wie ein Finger es täte. Der Bestätigungscode kommt aus der SMS-Benachrichtigung.
 
 ## Berechtigungen
 
 | Berechtigung | Wofür |
 | --- | --- |
 | `INTERNET` | das ALDI-Portal |
-| `READ_SMS` | Bestätigungscode aus der SMS |
+| Benachrichtigungszugriff | Bestätigungscode aus der SMS-Benachrichtigung |
 | `FOREGROUND_SERVICE(_DATA_SYNC)` | die Überwachung im Hintergrund |
 | `POST_NOTIFICATIONS` | die Benachrichtigung des Dienstes |
 | `RECEIVE_BOOT_COMPLETED` | Autostart nach Neustart |
