@@ -292,6 +292,8 @@ public class MainActivity extends Activity {
         details.setTextSize(13);
         details.setTextColor(BLUE);
         details.setPadding(0, dp(12), 0, 0);
+        details.setMinHeight(dp(48));
+        details.setGravity(Gravity.CENTER_VERTICAL);
         logValue = new TextView(this);
         logValue.setTextSize(11);
         logValue.setTextColor(MUTED);
@@ -316,6 +318,8 @@ public class MainActivity extends Activity {
         manual.setTextSize(12);
         manual.setTextColor(MUTED);
         manual.setPadding(0, dp(10), 0, 0);
+        manual.setMinHeight(dp(48));
+        manual.setGravity(Gravity.CENTER_VERTICAL);
         manual.setOnClickListener(v -> {
             if (web.getUrl() == null) web.loadUrl(MonitorService.PORTAL);
             showLogin(overlay.getVisibility() != View.VISIBLE);
@@ -798,9 +802,27 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        // Zurück schließt zuerst das Portal-Fenster, statt die App zu beenden.
+        if (overlay != null && overlay.getVisibility() == View.VISIBLE) {
+            showLogin(false);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onDestroy() {
         running = false;
         if (worker != null) worker.interrupt();
+        ui.removeCallbacksAndMessages(null);
+        // WebView explizit abbauen, sonst überlebt sie jede Drehung als Leck.
+        if (web != null) {
+            ViewGroup parent = (ViewGroup) web.getParent();
+            if (parent != null) parent.removeView(web);
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 }

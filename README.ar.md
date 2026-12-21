@@ -48,8 +48,8 @@
 الأسهل بالسكربتات الموجودة في المستودع: `./build-fdroid.sh` ينتج `build/app-unsigned.apk` و`./build-aab.sh` حزمة Play. أو يدويًا: تحتاج JDK 17 وأدوات بناء أندرويد (`aapt2`، `d8`، `apksigner`) وملف `android.jar`. بلا Gradle:
 
 1. ترجمة الموارد: `aapt2 compile --dir res -o res.zip`
-2. الربط: `aapt2 link -I android.jar --manifest AndroidManifest.xml -o base.apk res.zip`
-3. ترجمة جافا: `javac --release 8 -classpath android.jar -d classes $(find java -name '*.java')`
+2. الربط: `aapt2 link -I android.jar --manifest AndroidManifest.xml --java gen -o base.apk res.zip`
+3. ترجمة جافا: `javac --release 8 -classpath android.jar -d classes $(find java gen -name '*.java')`
 4. التحويل إلى dex: `d8 --min-api 26 --lib android.jar --output dex $(find classes -name '*.class')`
 5. ضمّ `classes.dex` إلى `base.apk` وتوقيعه بـ `apksigner`
 
