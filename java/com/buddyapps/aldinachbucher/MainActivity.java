@@ -316,7 +316,10 @@ public class MainActivity extends Activity {
         manual.setTextSize(12);
         manual.setTextColor(MUTED);
         manual.setPadding(0, dp(10), 0, 0);
-        manual.setOnClickListener(v -> showLogin(overlay.getVisibility() != View.VISIBLE));
+        manual.setOnClickListener(v -> {
+            if (web.getUrl() == null) web.loadUrl(MonitorService.PORTAL);
+            showLogin(overlay.getVisibility() != View.VISIBLE);
+        });
         body.addView(manual);
 
         // Website als Vollbild-Overlay: nur wenn sie wirklich gebraucht wird.
@@ -389,7 +392,6 @@ public class MainActivity extends Activity {
         setContentView(container);
 
         updateChip();
-        web.loadUrl(MonitorService.PORTAL);
 
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

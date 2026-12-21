@@ -45,7 +45,7 @@ Everything stays on the device: no account with us, no tracking, no analytics. P
 
 ## Building it yourself
 
-You need JDK 17, the Android build tools (`aapt2`, `d8`, `apksigner`) and an `android.jar`. No Gradle:
+The easiest way is the scripts in the repo: `./build-fdroid.sh` produces `build/app-unsigned.apk`, `./build-aab.sh` a Play bundle. Or by hand: you need JDK 17, the Android build tools (`aapt2`, `d8`, `apksigner`) and an `android.jar`. No Gradle:
 
 1. Compile resources: `aapt2 compile --dir res -o res.zip`
 2. Link: `aapt2 link -I android.jar --manifest AndroidManifest.xml -o base.apk res.zip`

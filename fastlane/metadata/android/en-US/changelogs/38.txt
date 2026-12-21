@@ -1,2 +1,2 @@
-- Anleitung „Wenn Android blockt" mit Direktsprung in die App-Info
-- Benachrichtigungszugriff weiterhin optional: SMS-Code geht auch von Hand
+- "If Android blocks" guide with a direct jump into the app info
+- Notification access stays optional: the SMS code can also be typed by hand

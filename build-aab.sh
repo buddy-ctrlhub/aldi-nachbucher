@@ -30,7 +30,7 @@ works "$D8" || { echo "no working d8 found" >&2; exit 1; }
 
 if [ ! -f "$BUNDLETOOL" ]; then
   mkdir -p "$(dirname "$BUNDLETOOL")"
-  curl -sL -o "$BUNDLETOOL" "$BUNDLETOOL_URL"
+  curl -fsSL -o "$BUNDLETOOL" "$BUNDLETOOL_URL"
 fi
 
 prop() { [ -f "$P/app.properties" ] && sed -n "s/^$1=//p" "$P/app.properties" | head -1 || true; }

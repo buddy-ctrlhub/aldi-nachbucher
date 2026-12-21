@@ -45,7 +45,7 @@
 
 ## بناؤه بنفسك
 
-تحتاج JDK 17 وأدوات بناء أندرويد (`aapt2`، `d8`، `apksigner`) وملف `android.jar`. بلا Gradle:
+الأسهل بالسكربتات الموجودة في المستودع: `./build-fdroid.sh` ينتج `build/app-unsigned.apk` و`./build-aab.sh` حزمة Play. أو يدويًا: تحتاج JDK 17 وأدوات بناء أندرويد (`aapt2`، `d8`، `apksigner`) وملف `android.jar`. بلا Gradle:
 
 1. ترجمة الموارد: `aapt2 compile --dir res -o res.zip`
 2. الربط: `aapt2 link -I android.jar --manifest AndroidManifest.xml -o base.apk res.zip`
