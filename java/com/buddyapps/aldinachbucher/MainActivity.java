@@ -148,6 +148,7 @@ public class MainActivity extends Activity {
         gear.setGravity(Gravity.CENTER);
         gear.setMinWidth(dp(48));
         gear.setMinHeight(dp(48));
+        gear.setContentDescription("Einstellungen");
         gear.setOnClickListener(v -> showSettings());
         header.addView(gear);
         root.addView(header, new LinearLayout.LayoutParams(
@@ -179,6 +180,9 @@ public class MainActivity extends Activity {
         captureValue.setTextColor(BLUE);
         captureValue.setTypeface(Typeface.MONOSPACE);
         captureValue.setPadding(0, dp(6), 0, 0);
+        // Lange API-URLs nicht als endlose Zeile - zwei Zeilen mit "…" reichen.
+        captureValue.setMaxLines(2);
+        captureValue.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hero.addView(captureValue);
         chart = new RestChart(this);
         hero.addView(chart, new LinearLayout.LayoutParams(
