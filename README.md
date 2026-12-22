@@ -12,12 +12,15 @@ Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – a
 
 ## Funktionen
 
-- **Restvolumen** live aus dem ALDI-TALK-Kundenportal
+- **Restvolumen** live aus dem ALDI-TALK-Kundenportal (Text und API)
 - **Automatisches Nachbuchen** des kostenlosen +1 GB unter 1 GB – Aufladen, Käufe, Optionen und Tarifwechsel sind hart gesperrt
 - **Bestätigungscode (OTP)**: liest sie bei Bedarf aus der SMS-Benachrichtigung und trägt ihn ein
 - **Anmeldung über eigene Felder**: Rufnummer und Passwort werden unsichtbar in das Portal gespiegelt – das Passwort wird nie gespeichert
+- **Widget und Schnell-Einstellungs-Kachel**: Restvolumen auf dem Startbildschirm und im Vorhang
+- **Verlaufs-Kurve**: Restvolumen über die Zeit
 - **Netz-Anzeige**: Download, Upload, Ping und Datenverbrauch
 - **Hintergrunddienst** mit Autostart nach einem Neustart
+- **Hilfe bei Android-Blockaden**: Anleitung mit Direktsprung in die App-Info (Xiaomi, HyperOS, Play Protect)
 
 ## Wie es gebaut ist
 
@@ -45,7 +48,7 @@ Alles bleibt auf dem Gerät: kein Konto bei uns, kein Tracking, keine Analyse. R
 
 ## Selbst bauen
 
-Am einfachsten mit den Skripten im Repo: `./build-fdroid.sh` erzeugt `build/app-unsigned.apk`, `./build-aab.sh` ein Play-Bundle. Oder von Hand: du brauchst JDK 17, die Android-Build-Tools (`aapt2`, `d8`, `apksigner`) und ein `android.jar`. Ohne Gradle:
+Am einfachsten mit den Skripten im Repo: `./build-fdroid.sh` erzeugt `build/app-unsigned.apk`, `./build-aab.sh` ein Play-Bundle, `./test.sh` prüft die Parser-Logik. Oder von Hand: du brauchst JDK 17, die Android-Build-Tools (`aapt2`, `d8`, `apksigner`) und ein `android.jar`. Ohne Gradle:
 
 1. Ressourcen kompilieren: `aapt2 compile --dir res -o res.zip`
 2. Verknüpfen: `aapt2 link -I android.jar --manifest AndroidManifest.xml --java gen -o base.apk res.zip`

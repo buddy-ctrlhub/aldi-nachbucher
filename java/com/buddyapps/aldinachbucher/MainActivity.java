@@ -643,6 +643,10 @@ public class MainActivity extends Activity {
                 upValue.setText(shownUp < 0 ? "…" : String.format(Locale.GERMANY, "%.2f", shownUp));
                 pingValue.setText(shownPing < 0 ? "…" : shownPing + " ms");
                 trafficValue.setText(String.format(Locale.GERMANY, "%.2f GB seit Neustart", shownGb));
+                // Restvolumen und Verlauf live nachziehen, während die App offen ist.
+                String rest = prefs.getString("rest", null);
+                restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : "…");
+                chart.setHistory(prefs.getString("restHistory", ""));
             });
             try { Thread.sleep(30000); } catch (InterruptedException e) { return; }
         }
