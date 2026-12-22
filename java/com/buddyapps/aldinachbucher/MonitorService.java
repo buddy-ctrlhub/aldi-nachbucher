@@ -609,7 +609,7 @@ public class MonitorService extends Service {
                 c.disconnect();
                 String plain = html.toString().replaceAll("<[^>]+>", " ")
                         .replace("&nbsp;", " ").replace("&amp;", "&");
-                String rest = parseRest(plain);
+                String rest = RestParser.parseRest(plain);
                 if (rest != null) {
                     saveRest(rest);
                     ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
@@ -651,7 +651,7 @@ public class MonitorService extends Service {
                     String json = sb.toString();
                     log("API-Antwort " + c.getResponseCode() + ": "
                             + json.substring(0, Math.min(280, json.length())));
-                    String rest = parseJsonRest(json);
+                    String rest = RestParser.parseJsonRest(json);
                     if (rest != null) {
                         saveRest(rest);
                         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
@@ -664,57 +664,6 @@ public class MonitorService extends Service {
             }).start();
         } catch (Exception ignored) {
         }
-    }
-
-    // Sucht in der JSON-Antwort ein Restvolumen: bevorzugt Schlüssel mit
-    // remaining/rest, gibt Werte in GB zurück (MB werden umgerechnet).
-    static String parseJsonRest(String json) {
-        try {
-            org.json.JSONObject root = new org.json.JSONObject(json);
-            return walkJson(root, "");
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static String walkJson(Object node, String path) {
-        if (node instanceof org.json.JSONObject) {
-            org.json.JSONObject o = (org.json.JSONObject) node;
-            java.util.Iterator<String> it = o.keys();
-            while (it.hasNext()) {
-                String k = it.next();
-                Object v = o.opt(k);
-                String hit = walkJson(v, path + "/" + k);
-                if (hit != null) return hit;
-            }
-        } else if (node instanceof org.json.JSONArray) {
-            org.json.JSONArray a = (org.json.JSONArray) node;
-            for (int i = 0; i < a.length(); i++) {
-                String hit = walkJson(a.opt(i), path + "[" + i + "]");
-                if (hit != null) return hit;
-            }
-        } else if (node instanceof Number || (node instanceof String
-                && ((String) node).matches("[0-9]+(?:[.,][0-9]+)?"))) {
-            String p = path.toLowerCase(java.util.Locale.ROOT);
-            if (p.contains("remaining") || p.contains("rest") || p.contains("left")) {
-                double d = Double.parseDouble(node.toString().replace(',', '.'));
-                if (p.contains("mb")) d = d / 1024;
-                if (d >= 0 && d < 1000) {
-                    return String.format(java.util.Locale.US, "%.2f", d);
-                }
-            }
-        }
-        return null;
-    }
-
-    // Sucht "Noch X GB" (Portal-Zeile) oder ersatzweise einen MB/GB-Wert.
-    static String parseRest(String txt) {
-        Matcher m = Pattern.compile("Noch\\s*([\\d.,]+)\\s*GB", Pattern.CASE_INSENSITIVE).matcher(txt);
-        if (m.find()) return m.group(1).replace(',', '.');
-        m = Pattern.compile("Noch\\s*([\\d.,]+)\\s*MB", Pattern.CASE_INSENSITIVE).matcher(txt);
-        if (m.find()) return String.format(java.util.Locale.US, "%.3f",
-                Double.parseDouble(m.group(1).replace(',', '.')) / 1024);
-        return null;
     }
 
     // Kurzfassung der JS-Antwort für das Log (URL, Länge, Anfang des Seitentexts).
