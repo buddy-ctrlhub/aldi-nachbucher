@@ -15,6 +15,8 @@ public class RestChart extends View {
     private final Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float[] values = new float[0];
+    private long firstAt;
+    private long lastAt;
 
     public RestChart(Context c) {
         super(c);
@@ -31,6 +33,8 @@ public class RestChart extends View {
 
     // Format: "zeit:rest;zeit:rest;…"
     void setHistory(String hist) {
+        firstAt = 0;
+        lastAt = 0;
         if (hist == null || hist.isEmpty()) {
             values = new float[0];
             invalidate();
@@ -43,7 +47,10 @@ public class RestChart extends View {
             int i = p.indexOf(':');
             if (i < 0) continue;
             try {
+                long at = Long.parseLong(p.substring(0, i));
                 v[n++] = Float.parseFloat(p.substring(i + 1));
+                if (firstAt == 0) firstAt = at;
+                lastAt = at;
             } catch (Exception ignored) {
             }
         }
@@ -70,7 +77,16 @@ public class RestChart extends View {
             else path.lineTo(x, y);
         }
         c.drawPath(path, line);
+        float min = values[0];
+        for (float v : values) min = Math.min(min, v);
         c.drawText(String.format(java.util.Locale.GERMANY, "%.1f GB", values[values.length - 1]),
                 20, 40, text);
+        // Min/Max und seit wann: sonst ist der Verlauf nur Deko.
+        String since = firstAt > 0
+                ? " · seit " + new java.text.SimpleDateFormat("dd.MM.", java.util.Locale.GERMANY)
+                        .format(new java.util.Date(firstAt))
+                : "";
+        c.drawText(String.format(java.util.Locale.GERMANY, "min %.1f · max %.1f", min, max) + since,
+                20, h - 10, text);
     }
 }

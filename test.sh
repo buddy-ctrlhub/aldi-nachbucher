@@ -11,6 +11,20 @@ JAR=$(ls "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1 
 OUT=$P/build/test
 rm -rf "$OUT" && mkdir -p "$OUT"
 javac -classpath "$JAR" -d "$OUT" \
-  "$P/java/com/buddyapps/aldinachbucher/RestParser.java" "$P/test/RestParserTest.java"
+  "$P/java/com/buddyapps/aldinachbucher/RestParser.java" \
+  "$P/java/com/buddyapps/aldinachbucher/SmsNotifyListener.java" \
+  "$P/java/com/buddyapps/aldinachbucher/JsString.java" \
+  "$P/test/RestParserTest.java" "$P/test/SmsNotifyTest.java" "$P/test/JsStringTest.java"
 # org.json steckt in android.jar, nur die Klassen brauchen wir daraus - das Gerät nicht.
-java -classpath "$OUT:$JAR" RestParserTest
+# Windows-Shells (Git Bash/MSYS) brauchen ';' als Klassenpfad-Trenner.
+case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) SEP=';';; *) SEP=':';; esac
+java -classpath "$OUT$SEP$JAR" RestParserTest
+java -classpath "$OUT$SEP$JAR" com.buddyapps.aldinachbucher.SmsNotifyTest
+java -classpath "$OUT$SEP$JAR" com.buddyapps.aldinachbucher.JsStringTest
+
+# Sicherheitsnetz (alaa): Rufnummer/Passwort dürfen nie in Prefs geschrieben werden.
+if grep -RInE 'put(String|Long)\([[:space:]]*"(password|passwort|pw|loginPw|loginNum|num)"' "$P/java"; then
+  echo "FAIL: Passwort/Rufnummer wird gespeichert" >&2
+  exit 1
+fi
+echo "ok   kein Passwort/Rufnummer in Prefs"
