@@ -417,10 +417,7 @@ public class MonitorService extends Service {
                 loadStartedAt = 0;
                 needsLogin = url.contains("signin") || url.contains("login");
                 log(needsLogin ? "Nicht angemeldet – bitte in der App anmelden" : "Seite geladen");
-                if (needsLogin) {
-                    // Sitzung abgelaufen: Anmeldefelder in der App wieder freigeben.
-                    logPrefs.edit().putBoolean("loggedIn", false).apply();
-                } else {
+                if (!needsLogin) {
                     // Die Portal-Daten kommen erst nach dem Seitenaufbau.
                     checkTries = 0;
                     handler.postDelayed(MonitorService.this::runCheck, 8000);
@@ -549,13 +546,8 @@ public class MonitorService extends Service {
                         handler.postDelayed(this::runCheck, 8000);
                     } else {
                         log("ALDI-Portal antwortet nicht – neuer Versuch in 5 Minuten: " + shortResult(result));
-                        // Mehrmals erfolglos: wahrscheinlich abgelaufene Sitzung -
-                        // dann die Anmeldung in der App wieder anbieten.
-                        if (++unreadable >= 3) {
-                            unreadable = 0;
-                            logPrefs.edit().putBoolean("loggedIn", false).apply();
-                            log("Anmeldung abgelaufen? Bitte in der App neu anmelden");
-                        }
+                        // Nicht mehr automatisch abmelden: das hat die Anmeldung
+                        // ständig zurückgesetzt. Neu anmelden geht in den Einstellungen.
                         // Wartung/Server down: öfter erneut anklopfen statt 15 Minuten warten -
                         // so packt sie es direkt nach Ende der Wartung.
                         handler.removeCallbacks(tick);

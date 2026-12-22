@@ -663,12 +663,14 @@ public class MainActivity extends Activity {
                 try { Thread.sleep(2000); } catch (InterruptedException e) { return; }
                 continue;
             }
-            // Speedtest spart Daten, wenn er in den Einstellungen abgeschaltet ist.
+            // Speedtest spart Daten: nur jede 4. Runde (~2 Min), Upload jede 8. (~4 Min).
+            // Jede Messung laedt 1 MB - das war vorher viel zu oft.
             boolean noSpeed = prefs.getBoolean("noSpeedTest", false);
+            int round = tick++;
+            boolean speedRound = !noSpeed && round % 4 == 0;
             long ping = noSpeed ? -1 : measurePing();
-            double mbps = noSpeed ? -1 : measureSpeed();
-            // Upload nur jede zweite Runde: kostet extra Daten.
-            double up = !noSpeed && tick++ % 2 == 0 ? measureUpload() : -1;
+            double mbps = speedRound ? measureSpeed() : -1;
+            double up = speedRound && round % 8 == 0 ? measureUpload() : -1;
             if (mbps >= 0) {
                 speeds.addLast(mbps);
                 if (speeds.size() > 3) speeds.removeFirst();
@@ -685,8 +687,9 @@ public class MainActivity extends Activity {
             final double shownGb = gb;
             runOnUiThread(() -> {
                 downValue.setText(shownMed < 0 ? "…" : String.format(Locale.GERMANY, "%.2f", shownMed));
-                upValue.setText(shownUp < 0 ? "…" : String.format(Locale.GERMANY, "%.2f", shownUp));
-                pingValue.setText(shownPing < 0 ? "…" : shownPing + " ms");
+                // Zwischen den Messungen die alten Werte stehen lassen statt "…".
+                if (shownUp >= 0) upValue.setText(String.format(Locale.GERMANY, "%.2f", shownUp));
+                if (shownPing >= 0) pingValue.setText(shownPing + " ms");
                 trafficValue.setText(String.format(Locale.GERMANY, "%.2f GB seit Neustart", shownGb));
                 // Restvolumen und Verlauf live nachziehen, während die App offen ist.
                 showRest(prefs.getString("rest", null));
@@ -894,6 +897,12 @@ public class MainActivity extends Activity {
         box.addView(settingButton("API-Log teilen", this::shareApiLog));
         box.addView(settingButton("Log leeren", () ->
                 prefs.edit().putString("history", "").putString("last", "").apply()));
+        box.addView(settingButton("Neu anmelden", () -> {
+            prefs.edit().putBoolean("loggedIn", false).apply();
+            loginCard.setVisibility(View.VISIBLE);
+            loggedInRow.setVisibility(View.GONE);
+            Toast.makeText(this, "Anmeldefelder sind wieder da", Toast.LENGTH_SHORT).show();
+        }));
 
         // Eigener Dialog statt Standard-AlertDialog: runde Karte unten,
         // scrollbar, mit Marken-Schaltern - fühlt sich wie Teil der App an.
