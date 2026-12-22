@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     private TextView statusValue;
     private TextView captureValue;
     private RestChart chart;
+    private TextView checkValue;
     private TextView logValue;
     private TextView autoChip;
     private TextView downValue;
@@ -171,6 +172,11 @@ public class MainActivity extends Activity {
         chart = new RestChart(this);
         hero.addView(chart, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(90)));
+        checkValue = new TextView(this);
+        checkValue.setTextSize(11);
+        checkValue.setTextColor(MUTED);
+        checkValue.setPadding(0, dp(4), 0, 0);
+        hero.addView(checkValue);
         body.addView(hero, matchWrap(0));
 
         // Netzkarte: Down / Up / Ping + Verbrauch
@@ -661,6 +667,7 @@ public class MainActivity extends Activity {
                 String rest = prefs.getString("rest", null);
                 restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : "…");
                 chart.setHistory(prefs.getString("restHistory", ""));
+                showLastCheck();
             });
             try { Thread.sleep(30000); } catch (InterruptedException e) { return; }
         }
@@ -774,6 +781,7 @@ public class MainActivity extends Activity {
         boolean loggedIn = prefs.getBoolean("loggedIn", false);
         restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : (loggedIn ? "…" : "–"));
         chart.setHistory(prefs.getString("restHistory", ""));
+        showLastCheck();
         // Letzter abgefangener API-Aufruf (Kandidat fürs Nachbuchen per API).
         String cap = prefs.getString("captured", null);
         try {
@@ -833,6 +841,13 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Teilen fehlgeschlagen: " + e, Toast.LENGTH_LONG).show();
         }
+    }
+
+    // Zeigt, wann zuletzt geprüft wurde - damit man sieht, dass der Dienst lebt.
+    private void showLastCheck() {
+        long t = prefs.getLong("lastCheck", 0);
+        checkValue.setText(t == 0 ? "" : "Letzte Prüfung: " + new java.text.SimpleDateFormat(
+                "HH:mm", Locale.GERMANY).format(new java.util.Date(t)));
     }
 
     // Öffnet die App-Info: dort gibt es bei Xiaomi/HyperOS oben rechts die drei

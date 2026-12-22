@@ -480,11 +480,15 @@ public class MonitorService extends Service {
     private Notification notification(String text) {
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent now = PendingIntent.getService(this, 1,
+                new Intent(this, MonitorService.class).setAction("check_now"),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle("ALDI-Nachbucher")
                 .setContentText(text)
                 .setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null, "Jetzt prüfen", now).build())
                 .setOngoing(true)
                 .build();
     }
@@ -503,9 +507,9 @@ public class MonitorService extends Service {
                     if (v instanceof String) result = (String) v;
                 } catch (Exception ignored) {
                 }
+                logPrefs.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
                 if (result.contains("\"otp\":true")) {
-                    log("ALDI fragt einen Bestätigungscode – wird aus der SMS eingetragen");
-                    otpAttempts = 0;
+                    log("ALDI fragt einen Bestätigungscode – wird aus der SMS eingetragen");                    otpAttempts = 0;
                     otpSince = System.currentTimeMillis();
                     tryFillOtp();
                     return;
