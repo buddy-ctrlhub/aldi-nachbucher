@@ -1,0 +1,23 @@
+Categories:
+  - Internet
+License: MIT
+AuthorName: Buddy
+SourceCode: https://github.com/buddy-ctrlhub/aldi-nachbucher
+IssueTracker: https://github.com/buddy-ctrlhub/aldi-nachbucher/issues
+Changelog: https://github.com/buddy-ctrlhub/aldi-nachbucher/releases
+WebSite: https://aldi-nachbucher.surge.sh
+AutoName: ALDI-Nachbucher
+
+RepoType: git
+Repo: https://github.com/buddy-ctrlhub/aldi-nachbucher.git
+
+Builds:
+  - versionName: 5.6
+    versionCode: 38
+    commit: e46d3a8d86cca0d6b71be196cec9bc5dead011e6
+    build:
+      - bash build-fdroid.sh
+    output: build/app-unsigned.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags

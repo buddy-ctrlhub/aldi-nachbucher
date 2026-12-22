@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private LinearLayout overlay;
     private TextView restValue;
     private TextView statusValue;
+    private TextView captureValue;
+    private RestChart chart;
     private TextView logValue;
     private TextView autoChip;
     private TextView downValue;
@@ -160,6 +162,15 @@ public class MainActivity extends Activity {
         statusValue.setTextColor(MUTED);
         statusValue.setLineSpacing(0, 1.3f);
         hero.addView(statusValue);
+        captureValue = new TextView(this);
+        captureValue.setTextSize(11);
+        captureValue.setTextColor(BLUE);
+        captureValue.setTypeface(Typeface.MONOSPACE);
+        captureValue.setPadding(0, dp(6), 0, 0);
+        hero.addView(captureValue);
+        chart = new RestChart(this);
+        hero.addView(chart, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(90)));
         body.addView(hero, matchWrap(0));
 
         // Netzkarte: Down / Up / Ping + Verbrauch
@@ -286,45 +297,6 @@ public class MainActivity extends Activity {
         });
         body.addView(battery, matchWrap(dp(8)));
 
-        // Technisches Log: eingeklappt, standardmäßig zu.
-        TextView details = new TextView(this);
-        details.setText("Details ▸");
-        details.setTextSize(13);
-        details.setTextColor(BLUE);
-        details.setPadding(0, dp(12), 0, 0);
-        details.setMinHeight(dp(48));
-        details.setGravity(Gravity.CENTER_VERTICAL);
-        logValue = new TextView(this);
-        logValue.setTextSize(11);
-        logValue.setTextColor(MUTED);
-        logValue.setTypeface(Typeface.MONOSPACE);
-        logValue.setLineSpacing(0, 1.35f);
-        logValue.setPadding(dp(14), dp(10), dp(14), dp(10));
-        logValue.setBackground(rounded(0xFFEFEDE6, 12, false));
-        logValue.setVisibility(View.GONE);
-        details.setOnClickListener(v -> {
-            boolean show = logValue.getVisibility() != View.VISIBLE;
-            logValue.setVisibility(show ? View.VISIBLE : View.GONE);
-            details.setText(show ? "Details ▾" : "Details ▸");
-            if (show) logValue.setText(prefs.getString("history",
-                    prefs.getString("last", "Noch keine Einträge.")));
-        });
-        body.addView(details);
-        body.addView(logValue, matchWrap(dp(6)));
-
-        // Fallback-Link: Website selbst bedienen, falls etwas klemmt.
-        TextView manual = new TextView(this);
-        manual.setText("Falls etwas klemmt: Portal manuell öffnen");
-        manual.setTextSize(12);
-        manual.setTextColor(MUTED);
-        manual.setPadding(0, dp(10), 0, 0);
-        manual.setMinHeight(dp(48));
-        manual.setGravity(Gravity.CENTER_VERTICAL);
-        manual.setOnClickListener(v -> {
-            if (web.getUrl() == null) web.loadUrl(MonitorService.PORTAL);
-            showLogin(overlay.getVisibility() != View.VISIBLE);
-        });
-        body.addView(manual);
 
         // Website als Vollbild-Overlay: nur wenn sie wirklich gebraucht wird.
         web = new WebView(this);
@@ -435,6 +407,52 @@ public class MainActivity extends Activity {
         pressFeedback(help);
         help.setOnClickListener(v -> showHelpDialog());
         body.addView(help, matchWrap(dp(8)));
+
+        // Technisches Log ganz unten: eingeklappt, standardmäßig zu.
+        TextView details = new TextView(this);
+        details.setText("Details ▸");
+        details.setTextSize(13);
+        details.setTextColor(BLUE);
+        details.setPadding(0, dp(16), 0, 0);
+        details.setMinHeight(dp(48));
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        logValue = new TextView(this);
+        logValue.setTextSize(11);
+        logValue.setTextColor(MUTED);
+        logValue.setTypeface(Typeface.MONOSPACE);
+        logValue.setLineSpacing(0, 1.35f);
+        logValue.setPadding(dp(14), dp(10), dp(14), dp(10));
+        logValue.setBackground(rounded(0xFFEFEDE6, 12, false));
+        logValue.setVisibility(View.GONE);
+        details.setOnClickListener(v -> {
+            boolean show = logValue.getVisibility() != View.VISIBLE;
+            logValue.setVisibility(show ? View.VISIBLE : View.GONE);
+            details.setText(show ? "Details ▾" : "Details ▸");
+            if (show) logValue.setText(prefs.getString("history",
+                    prefs.getString("last", "Noch keine Einträge.")));
+        });
+        // Unten: Details-Pfeil links, Portal-Link daneben rechts.
+        LinearLayout bottomRow = new LinearLayout(this);
+        bottomRow.setOrientation(LinearLayout.HORIZONTAL);
+        bottomRow.setGravity(Gravity.CENTER_VERTICAL);
+        bottomRow.setPadding(0, dp(16), 0, 0);
+        bottomRow.addView(details, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView manual = new TextView(this);
+        manual.setText("Portal manuell öffnen");
+        manual.setTextSize(13);
+        manual.setTextColor(BLUE);
+        manual.setGravity(Gravity.END);
+        manual.setMinHeight(dp(48));
+        manual.setOnClickListener(v -> {
+            if (web.getUrl() == null) web.loadUrl(MonitorService.PORTAL);
+            showLogin(overlay.getVisibility() != View.VISIBLE);
+        });
+        LinearLayout.LayoutParams manualParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        bottomRow.addView(manual, manualParams);
+        body.addView(bottomRow);
+        body.addView(logValue, matchWrap(dp(6)));
 
         worker = new Thread(this::loop);
         worker.start();
@@ -737,12 +755,26 @@ public class MainActivity extends Activity {
         String rest = prefs.getString("rest", null);
         boolean loggedIn = prefs.getBoolean("loggedIn", false);
         restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : (loggedIn ? "…" : "–"));
+        chart.setHistory(prefs.getString("restHistory", ""));
+        // Letzter abgefangener API-Aufruf (Kandidat fürs Nachbuchen per API).
+        String cap = prefs.getString("captured", null);
+        try {
+            org.json.JSONObject o = cap == null ? null : new org.json.JSONObject(cap);
+            captureValue.setText(o == null ? "" :
+                    "API: " + o.optString("m") + " " + o.optString("u"));
+        } catch (Exception e) {
+            captureValue.setText("");
+        }
         if (statusValue.getText().length() == 0) {
             setStatus("Unter 1 GB wird das kostenlose +1 GB automatisch gebucht.");
         }
         if (prefs.getBoolean("loggedIn", false)) {
             loginCard.setVisibility(View.GONE);
             loggedInRow.setVisibility(View.VISIBLE);
+        } else {
+            // Auch wieder anzeigen, wenn die Sitzung im Portal abgelaufen ist.
+            loginCard.setVisibility(View.VISIBLE);
+            loggedInRow.setVisibility(View.GONE);
         }
         logValue.setText(prefs.getString("last", ""));
     }
