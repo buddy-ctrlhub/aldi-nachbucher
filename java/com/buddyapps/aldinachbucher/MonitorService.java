@@ -425,8 +425,10 @@ public class MonitorService extends Service {
                     checkTries = 0;
                     handler.postDelayed(MonitorService.this::runCheck, 8000);
                     // Mitschreiber setzen und alle 5 s die Aufrufe einsammeln.
-                    web.evaluateJavascript(JS_HOOK, ignored -> { });
-                    for (int k = 1; k <= 6; k++) handler.postDelayed(MonitorService.this::collectCaptured, k * 5000L);
+                    if (logPrefs.getBoolean("recorder", true)) {
+                        web.evaluateJavascript(JS_HOOK, ignored -> { });
+                        for (int k = 1; k <= 6; k++) handler.postDelayed(MonitorService.this::collectCaptured, k * 5000L);
+                    }
                 }
             }
         });
@@ -452,6 +454,7 @@ public class MonitorService extends Service {
     private long nextDelay() {
         boolean interactive = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
         if (!interactive) return INTERVAL_MS;
+        if (logPrefs.getBoolean("fastCheck", false)) return 5 * 60 * 1000L;
         try {
             String r = logPrefs.getString("rest", null);
             if (r != null && Double.parseDouble(r) < 1.2) return 2 * 60 * 1000L;
@@ -483,14 +486,16 @@ public class MonitorService extends Service {
         PendingIntent now = PendingIntent.getService(this, 1,
                 new Intent(this, MonitorService.class).setAction("check_now"),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this, CHANNEL)
+        Notification.Builder nb = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle("ALDI-Nachbucher")
                 .setContentText(text)
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "Jetzt prüfen", now).build())
-                .setOngoing(true)
-                .build();
+                .setOngoing(true);
+        if (logPrefs.getBoolean("notifAction", true)) {
+            nb.addAction(new Notification.Action.Builder(null, "Jetzt prüfen", now).build());
+        }
+        return nb.build();
     }
 
     private void runCheck() {
@@ -539,7 +544,7 @@ public class MonitorService extends Service {
                         // die unsichtbare WebView rendert schwere Seiten nicht immer.
                         if (checkTries == 1) {
                             readRestViaHttp();
-                            readRestViaApi();
+                            if (logPrefs.getBoolean("apiRest", true)) readRestViaApi();
                         }
                         handler.postDelayed(this::runCheck, 8000);
                     } else {

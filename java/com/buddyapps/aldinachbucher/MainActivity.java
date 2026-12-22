@@ -140,6 +140,16 @@ public class MainActivity extends Activity {
         autoChip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         autoChip.setPadding(dp(10), dp(5), dp(10), dp(5));
         header.addView(autoChip);
+        // Zahnrad: Einstellungen.
+        TextView gear = new TextView(this);
+        gear.setText("⚙");
+        gear.setTextSize(22);
+        gear.setTextColor(Color.WHITE);
+        gear.setGravity(Gravity.CENTER);
+        gear.setMinWidth(dp(48));
+        gear.setMinHeight(dp(48));
+        gear.setOnClickListener(v -> showSettings());
+        header.addView(gear);
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -155,7 +165,8 @@ public class MainActivity extends Activity {
         hero.addView(label("RESTVOLUMEN", ORANGE_INK));
         restValue = new TextView(this);
         restValue.setTextSize(52);
-        restValue.setTextColor(BLUE);
+        // ALDI-Orange als Akzent - die Marke ist Blau + Orange.
+        restValue.setTextColor(ORANGE);
         restValue.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hero.addView(restValue);
         statusValue = new TextView(this);
@@ -648,10 +659,12 @@ public class MainActivity extends Activity {
                 try { Thread.sleep(2000); } catch (InterruptedException e) { return; }
                 continue;
             }
-            long ping = measurePing();
-            double mbps = measureSpeed();
+            // Speedtest spart Daten, wenn er in den Einstellungen abgeschaltet ist.
+            boolean noSpeed = prefs.getBoolean("noSpeedTest", false);
+            long ping = noSpeed ? -1 : measurePing();
+            double mbps = noSpeed ? -1 : measureSpeed();
             // Upload nur jede zweite Runde: kostet extra Daten.
-            double up = tick++ % 2 == 0 ? measureUpload() : -1;
+            double up = !noSpeed && tick++ % 2 == 0 ? measureUpload() : -1;
             if (mbps >= 0) {
                 speeds.addLast(mbps);
                 if (speeds.size() > 3) speeds.removeFirst();
@@ -779,6 +792,10 @@ public class MainActivity extends Activity {
         super.onResume();
         visible = true;
         refreshNotificationAccess();
+        // Der Einstellungs-Dialog kann "auto" umgestellt haben - Schalter nachziehen.
+        if (autoBox != null && autoBox.isChecked() != prefs.getBoolean("auto", true)) {
+            autoBox.setChecked(prefs.getBoolean("auto", true));
+        }
         if (prefs.getBoolean("askedAccess", false) && !SmsNotifyListener.enabled(this)) {
             prefs.edit().putBoolean("askedAccess", false).apply();
             Toast.makeText(this, "Noch nicht erlaubt – „Android blockt? Anleitung“ hilft.",
@@ -850,6 +867,129 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Teilen fehlgeschlagen: " + e, Toast.LENGTH_LONG).show();
         }
+    }
+
+    // Einstellungen: alles, was die App kann, in einem Dialog -
+    // Allgemein und Erweitert, jeder Schalter wirkt sofort.
+    private void showSettings() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(8));
+
+        addSection(box, "Allgemein");
+        addSetting(box, "auto", "Automatisch prüfen & nachbuchen", true);
+        addSetting(box, "fastCheck", "Schneller prüfen (alle 5 Min statt 15)", false);
+        addSetting(box, "noSpeedTest", "Speedtest sparen (weniger Daten)", false);
+
+        addSection(box, "Erweitert");
+        addSetting(box, "apiRest", "Volumen zusätzlich direkt aus der API lesen", true);
+        addSetting(box, "recorder", "API-Mitschreiber aktiv (für die Auswertung)", true);
+        addSetting(box, "notifAction", "Knopf „Jetzt prüfen\" in der Benachrichtigung", true);
+
+        addSection(box, "Werkzeuge");
+        box.addView(settingButton("API-Log teilen", this::shareApiLog));
+        box.addView(settingButton("Log leeren", () ->
+                prefs.edit().putString("history", "").putString("last", "").apply()));
+
+        // Eigener Dialog statt Standard-AlertDialog: runde Karte unten,
+        // scrollbar, mit Marken-Schaltern - fühlt sich wie Teil der App an.
+        android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(20), dp(16), dp(20), dp(20));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(CARD);
+        bg.setCornerRadius(dp(24));
+        sheet.setBackground(bg);
+
+        TextView title = new TextView(this);
+        title.setText("Einstellungen");
+        title.setTextSize(20);
+        title.setTextColor(INK);
+        title.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        sheet.addView(title);
+
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        sc.addView(box);
+        LinearLayout.LayoutParams scParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        scParams.topMargin = dp(8);
+        sheet.addView(sc, scParams);
+
+        Button done = new Button(this);
+        done.setText("Fertig");
+        done.setTextSize(16);
+        done.setTextColor(Color.WHITE);
+        done.setAllCaps(false);
+        done.setStateListAnimator(null);
+        done.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
+                rounded(ORANGE, 16, false), null));
+        pressFeedback(done);
+        done.setOnClickListener(v -> d.dismiss());
+        sheet.addView(done, matchWrap(dp(12)));
+
+        d.setContentView(sheet);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+        }
+        d.show();
+    }
+
+    private void addSection(LinearLayout box, String title) {
+        TextView t = label(title.toUpperCase(), ORANGE);
+        t.setPadding(0, dp(12), 0, dp(2));
+        box.addView(t);
+    }
+
+    private Button settingButton(String text, Runnable action) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(15);
+        b.setTextColor(BLUE);
+        b.setAllCaps(false);
+        b.setStateListAnimator(null);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
+                rounded(CARD, 16, true), null));
+        pressFeedback(b);
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private void addSetting(LinearLayout box, String key, String label) {
+        addSetting(box, key, label, false);
+    }
+
+    // Zeile mit Schalter statt Kasten - ruhiger und größer zu treffen.
+    private void addSetting(LinearLayout box, String key, String label, boolean def) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(48));
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(15);
+        t.setTextColor(INK);
+        row.addView(t, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.Switch sw = new android.widget.Switch(this);
+        boolean on = prefs.getBoolean(key, def);
+        sw.setChecked(on);
+        tintSwitch(sw, on);
+        sw.setOnCheckedChangeListener((b, c) -> {
+            prefs.edit().putBoolean(key, c).apply();
+            tintSwitch(sw, c);
+        });
+        row.addView(sw);
+        box.addView(row);
+    }
+
+    private void tintSwitch(android.widget.Switch sw, boolean on) {
+        sw.setThumbTintList(ColorStateList.valueOf(on ? ORANGE : 0xFFBDBDBD));
+        sw.setTrackTintList(ColorStateList.valueOf(on ? 0x66EF7C1C : 0x30808080));
     }
 
     // Kurzes Aufploppen, wenn sich ein Wert ändert: von 1.06 auf 1, 180 ms ease-out.
