@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>ALDI-Nachbucher – nie wieder gedrosselt</title>
 <meta name="description" content="ALDI-Nachbucher bucht bei „Unendlich nachbuchen“ automatisch das kostenlose +1 GB nach, sobald unter 1 GB übrig ist – im Hintergrund, ohne die ALDI-TALK-App zu öffnen.">
 <link rel="canonical" href="https://aldi-nachbucher.surge.sh/">
@@ -15,6 +16,7 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23202B78'/%3E%3Ctext x='50' y='70' font-size='56' font-weight='800' text-anchor='middle' fill='%23EF7C1C' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
 <style>
+  /* --orange ist Flächenfarbe: auf Papier nur ~2.6:1 – nie als Textfarbe auf hellem Grund. */
   :root { --blue:#202B78; --orange:#EF7C1C; --orange-ink:#B45309; --ink:#1B1B2F; --muted:#525252; --paper:#F4F4F4; --line:#E1E6F9; }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--paper); color:var(--ink); }
@@ -25,10 +27,13 @@
   .brand b { color:var(--orange); }
   .chip { display:inline-block; font-size:11px; letter-spacing:.08em; background:var(--orange); color:var(--blue); border-radius:99px; padding:4px 10px; font-family:ui-monospace,monospace; font-weight:800; }
   .btn { display:inline-block; background:var(--orange); color:var(--blue); padding:12px 22px; border-radius:14px; text-decoration:none; font-weight:700; transition:transform .12s ease; }
+  @media (hover:hover) { .btn:hover { filter:brightness(.94); } .btn.ghost:hover { background:rgba(32,43,120,.08); } }
   .btn:active { transform:scale(.97); }
+  .btn.on-dark { background:#fff; color:var(--blue); }
+  a:focus-visible, button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; border-radius:4px; }
   .btn.blue { background:var(--blue); color:#fff; }
   .btn.ghost { background:transparent; color:var(--blue); border:1px solid var(--blue); }
-  .btn + .btn { margin-left:8px; }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:4px; }
   @media (prefers-reduced-motion: reduce) { .btn { transition:none; } }
   .hero { display:grid; grid-template-columns:1.2fr 1fr; gap:40px; align-items:center; padding:56px 0 72px; }
   h1 { font-size:clamp(32px,5vw,52px); line-height:1.05; letter-spacing:-.02em; color:var(--blue); }
@@ -40,7 +45,9 @@
   .row { display:flex; gap:10px; margin-top:14px; }
   .cell { flex:1; border:1px solid var(--line); border-radius:16px; padding:10px 12px; }
   .cell b { font-family:ui-monospace,monospace; display:block; font-size:18px; color:var(--blue); }
-  .cell span { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .cell span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .mock-label { font-size:12px; color:var(--muted); margin-top:16px; font-family:ui-monospace,monospace; font-weight:700; }
+  .mock-note { font-size:12px; color:var(--muted); }
   section { padding:64px 0; border-top:1px solid var(--line); }
   h2 { font-size:30px; letter-spacing:-.01em; margin-bottom:10px; color:var(--blue); }
   .lead { color:var(--muted); margin-bottom:36px; max-width:60ch; }
@@ -61,7 +68,7 @@
 <header class="topbar">
   <div class="wrap">
     <div class="brand">ALDI<b>-</b>Nachbucher</div>
-    <a class="btn" style="background:#fff;color:var(--blue);" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">Download</a>
+    <a class="btn on-dark" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">Download</a>
   </div>
 </header>
 <div class="wrap">
@@ -72,14 +79,16 @@
       <span class="chip">UNENDLICH NACHBUCHEN · AUTOMATISCH</span>
       <h1 style="margin-top:16px;">Nie wieder<br><em>64 kbit/s.</em></h1>
       <p class="sub">Dein ALDI-TALK-Tarif mit „Unendlich nachbuchen": Unter 1 GB bucht die App das kostenlose +1 GB automatisch nach – im Hintergrund, ganz ohne die ALDI-TALK-App zu öffnen.</p>
-      <a class="btn" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">APK herunterladen</a>
-      <a class="btn ghost" href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a>
+      <div class="actions">
+        <a class="btn" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">APK herunterladen</a>
+        <a class="btn ghost" href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a>
+      </div>
     </div>
     <div class="phone" aria-hidden="true">
       <span class="chip">AUTO · AN</span>
-      <div style="font-size:12px;color:var(--muted);margin-top:16px;font-family:ui-monospace,monospace;font-weight:700;">RESTVOLUMEN</div>
+      <div class="mock-label">RESTVOLUMEN</div>
       <div class="metric">1,90 <small>GB</small></div>
-      <div style="font-size:12px;color:var(--muted);">Unter 1 GB wird das kostenlose +1 GB gebucht.</div>
+      <div class="mock-note">Unter 1 GB wird das kostenlose +1 GB gebucht.</div>
       <div class="row">
         <div class="cell"><b>2,96</b><span>Mbps ↓</span></div>
         <div class="cell"><b>145,16</b><span>Mbps ↑</span></div>
@@ -104,7 +113,7 @@
     <h2>Installieren</h2>
     <p class="lead" style="margin:0 auto 26px;">Direkt als APK – kein Play Store nötig.</p>
     <a class="btn" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">ALDI-Nachbucher APK laden</a>
-    <p class="lead" id="ver" style="margin:12px auto 0;font-size:13px;"></p>
+    <p class="lead" id="ver" aria-live="polite" style="margin:12px auto 0;font-size:13px;min-height:1.4em;"></p>
     <ol class="steps">
       <li>APK herunterladen und öffnen.</li>
       <li>Android fragt einmal nach: „Dieser Quelle erlauben" – bestätigen.</li>
@@ -124,19 +133,35 @@
 </main>
 
   <footer>
-    <span>ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK</span>
+    <span>ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · <a href="datenschutz.html">Datenschutz</a></span>
     <span>Made with passion by Buddy</span>
   </footer>
 </div>
 <script>
-fetch('https://api.github.com/repos/buddy-ctrlhub/aldi-nachbucher/releases/latest')
-  .then(function(r){ return r.json(); })
-  .then(function(d){
-    if (!d.tag_name) return;
-    var day = new Date(d.published_at).toLocaleDateString('de-DE');
-    document.getElementById('ver').textContent = 'Neueste Version ' + d.tag_name.replace(/^v/, '') + ' · ' + day;
-  })
-  .catch(function(){});
+(function(){
+  var el = document.getElementById('ver');
+  if (!el) return;
+  var KEY = 'aldi-nachbucher-version';
+  var cached = null;
+  try { cached = localStorage.getItem(KEY); } catch (e) {}
+  if (cached) el.textContent = cached;
+  fetch('https://api.github.com/repos/buddy-ctrlhub/aldi-nachbucher/releases/latest')
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(d){
+      if (!d.tag_name) throw new Error('kein Tag');
+      var day = new Date(d.published_at).toLocaleDateString('de-DE');
+      var txt = 'Neueste Version ' + d.tag_name.replace(/^v/, '') + ' · ' + day;
+      el.textContent = txt;
+      try { localStorage.setItem(KEY, txt); } catch (e) {}
+    })
+    .catch(function(){
+      // Rate-Limit/offline: letzten bekannten Stand zeigen, sonst ehrlich verlinken.
+      if (!el.textContent) el.textContent = 'Version: siehe Release-Seite auf GitHub.';
+    });
+})();
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ALDI-Nachbucher","applicationCategory":"UtilitiesApplication","operatingSystem":"Android","url":"https://aldi-nachbucher.surge.sh/","downloadUrl":"https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Buddy"}}
 </script>
 </body>
 </html>

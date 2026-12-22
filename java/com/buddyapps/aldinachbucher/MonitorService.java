@@ -35,83 +35,13 @@ public class MonitorService extends Service {
     private static final int NOTIF_ID = 2;
     private static final long INTERVAL_MS = 15 * 60 * 1000L;
 
-    // Liest den Rest-Stand (GB oder MB); klickt NUR das kostenlose Nachbuchen, wenn unter 1 GB.
-    // Die Portal-Seite lädt asynchron und ggf. im iframe, daher alle Dokumente durchsuchen.
-    // Geklickt wird mit einer echten Pointer-Event-Kette an der Elementposition -
-    // ein nacktes el.click() ignorieren solche Seiten oft.
-    private static final String JS_CHECK = "(function(){try{"
-            + "function norm(s){return (s||'').toLowerCase().replace(/\\u00a0/g,' ').replace(/\\s+/g,' ').trim();}"
-            + "function realClick(el){"
-            + "try{"
-            + "var r=el.getBoundingClientRect();"
-            + "var x=r.left+r.width/2,y=r.top+r.height/2;"
-            + "var t=(el.ownerDocument.elementFromPoint(x,y))||el;"
-            + "var opts={bubbles:true,cancelable:true,view:el.ownerDocument.defaultView,clientX:x,clientY:y};"
-            + "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(ev){"
-            + "var C=(ev.indexOf('pointer')===0&&el.ownerDocument.defaultView.PointerEvent)?el.ownerDocument.defaultView.PointerEvent:el.ownerDocument.defaultView.MouseEvent;"
-            + "t.dispatchEvent(new C(ev,opts));});"
-            + "return t.tagName;"
-            + "}catch(e){el.click();return 'fallback';}"
-            + "}"
-            + "var docs=[document];"
-            + "var fr=document.querySelectorAll('iframe');"
-            + "for(var i=0;i<fr.length;i++){try{var d=fr[i].contentDocument;if(d&&d.body)docs.push(d);}catch(e){}}"
-            + "var txt='';for(var i=0;i<docs.length;i++){txt+='\\n'+docs[i].body.innerText+'\\n'+docs[i].body.textContent;}"
-            + "var otp=/verify otp|verification code/i.test(txt);"
-            + "var rest=null;"
-            // Zuerst die eindeutige Portal-Zeile "Noch X GB" / "Noch X MB", sonst irgendein GB/MB-Wert.
-            + "var gbn=txt.match(/Noch\\s*([\\d.,]+)\\s*GB/i);"
-            + "var mbn=txt.match(/Noch\\s*([\\d.,]+)\\s*MB/i);"
-            + "if(gbn){rest=parseFloat(gbn[1].replace(',','.'));}"
-            + "else if(mbn){rest=parseFloat(mbn[1].replace(',','.'))/1024;}"
-            // Kein generischer GB/MB-Fallback: lieber "unbekannt" als die falsche Zahl
-            // von einem anderen Zähler auf der Seite (z. B. "25,2 GB von 25,2 GB").
-            + "var hit=null;var cands=[];"
-            + "if(!otp&&rest!==null&&(__FORCE__||rest<1.0)){"
-            + "for(var k=0;k<docs.length&&!hit;k++){"
-            + "var els=docs[k].querySelectorAll('*');"
-            + "for(var j=0;j<els.length;j++){"
-            + "var t=norm((els[j].innerText||'')+' '+(els[j].getAttribute('aria-label')||''));"
-            + "if(t.indexOf('gb')>=0&&cands.length<6)cands.push(t.slice(0,25));"
-            + "var ok=t==='1 gb'||t==='+1 gb'||t==='+ 1 gb'||(t.indexOf('nachbuchen')>=0&&t.length<40);"
-            + "var bad=/aufladen|guthaben|kaufen|€|euro|tarif|option|reise|ticket|ändern|wechseln|agb|preisliste/.test(t);"
-            + "if(ok&&!bad){hit=els[j];}"
-            + "}}"
-            + "}"
-            + "var clicked=null;"
-            + "if(hit){realClick(hit);if(hit.parentElement)realClick(hit.parentElement);clicked=norm(hit.innerText);}"
-            + "return JSON.stringify({rest:rest,clicked:clicked,otp:otp,cands:cands,url:location.href,len:txt.length,head:norm(txt).slice(0,160)});"
-            + "}catch(e){return JSON.stringify({err:String((e&&e.message)||e)});}"
-            + "})()";
 
-    // Trägt den 6-stelligen Code in die OTP-Felder ein (native Setter für React-Seiten)
-    // und drückt "Verify OTP".
-    static String jsFillOtp(String code) {
-        // Nur Ziffern: der Code wird in JavaScript eingesetzt, alles andere wäre eine Lücke.
-        String digits = code == null ? "" : code.replaceAll("[^0-9]", "");
-        return "(function(){"
-                + "var code='" + digits + "';"
-                + "var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
-                + "var inputs=[].slice.call(document.querySelectorAll('input'));"
-                + "var fields=inputs.filter(function(i){return i.offsetParent!==null&&(i.maxLength===1||i.type==='tel'||i.type==='number'||i.type==='text');});"
-                + "var digits=code.split('');"
-                + "if(fields.length>=digits.length){"
-                + "for(var k=0;k<digits.length;k++){"
-                + "var f=fields[k];f.focus();setter.call(f,digits[k]);"
-                + "f.dispatchEvent(new Event('input',{bubbles:true}));"
-                + "f.dispatchEvent(new Event('change',{bubbles:true}));"
-                + "}}"
-                + "var btns=document.querySelectorAll('button,a,[role=button]');var verified=null;"
-                + "for(var b=0;b<btns.length;b++){"
-                + "var t=(btns[b].innerText||'').toLowerCase();"
-                + "if(t.indexOf('verify')>=0){btns[b].click();verified=t.trim();break;}"
-                + "}"
-                + "return JSON.stringify({fields:fields.length,verify:verified});"
-                + "})()";
-    }
 
     private WebView web;
     private Handler handler;
+    // Alle HTTP-Nebenarbeiten laufen gebündelt: ein Ort für Abbruch und Fehler.
+    private final java.util.concurrent.ExecutorService io =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private SharedPreferences logPrefs;
     private int otpAttempts;
     private long otpSince;
@@ -166,6 +96,15 @@ public class MonitorService extends Service {
         }
     }
 
+    // Sensible Werte (Tokens, Cookies, Passwörter, OTPs) werden vor dem Schreiben
+    // ins API-Log maskiert - das Log ist lokal, wird aber geteilt.
+    private static final Pattern SECRET = Pattern.compile(
+            "(?i)((?:authorization|cookie|set-cookie|password|passwort|token|secret|otp|pin|session)[\\w-]{0,20}[=:]\\s*)([^&;\\s,\"}]+)");
+
+    private static String redact(String s) {
+        return s == null ? null : SECRET.matcher(s).replaceAll("$1***");
+    }
+
     private void timelineAdd(String m, String path, String ctx, String body) {
         try {
             org.json.JSONObject ev = new org.json.JSONObject();
@@ -173,7 +112,10 @@ public class MonitorService extends Service {
             ev.put("m", m);
             if (!path.isEmpty()) ev.put("p", path);
             if (!ctx.isEmpty()) ev.put("ctx", ctx);
-            if (!body.isEmpty()) ev.put("b", body.substring(0, Math.min(120, body.length())));
+            if (!body.isEmpty()) {
+                String redacted = redact(body);
+                ev.put("b", redacted.substring(0, Math.min(120, redacted.length())));
+            }
             apiTimeline.put(ev);
             while (apiTimeline.length() > API_TIMELINE_MAX) {
                 apiTimeline.remove(0);
@@ -187,7 +129,8 @@ public class MonitorService extends Service {
         try {
             org.json.JSONArray a = e.optJSONArray(field);
             if (a == null) a = new org.json.JSONArray();
-            String v = value.length() > 200 ? value.substring(0, 200) : value;
+            String redacted = redact(value);
+            String v = redacted.length() > 200 ? redacted.substring(0, 200) : redacted;
             for (int i = 0; i < a.length(); i++) {
                 if (v.equals(a.optString(i))) return;
             }
@@ -225,46 +168,6 @@ public class MonitorService extends Service {
     private android.media.ImageReader screenReader;
     private android.app.Presentation presentation;
 
-    // Mitschreiber: beobachtet fetch/XHR/Formular-Absendungen der Portal-Seite,
-    // damit ein echter Gratis-Buchungsaufruf einmal erfasst und später identisch
-    // wiederholt werden kann - nie selbst zusammengebaut.
-    private static final String JS_HOOK =
-            "(function(){try{"
-            + "if(window.__rec)return 'schon';window.__rec=[];"
-            + "function abs(u){try{return new URL(u,location.href).href;}catch(e){return u||'';}}"
-            + "function rec(o){try{if(window.__rec.length<60){o.t=Date.now();window.__rec.push(o);}}catch(e){}}"
-            + "function hdrs(h){var out={};try{if(!h)return out;"
-            + "if(h instanceof Array||(h.length&&typeof h[0]==='object')){for(var i=0;i<h.length;i++){out[h[i][0]]=h[i][1];}}"
-            + "else if(typeof h.forEach==='function'){h.forEach(function(v,k){out[k]=v;});}"
-            + "else{for(var k in h){out[k]=h[k];}}}catch(e){}return out;}"
-            + "var of=window.fetch;if(of){window.fetch=function(){"
-            + "var a=arguments[0],init=arguments[1]||{};"
-            + "var u=abs((typeof a==='string')?a:(a&&a.url)||'');"
-            + "var m=(init.method||'GET').toUpperCase();"
-            + "var b=typeof init.body==='string'?init.body:'';"
-            + "rec({k:'req',m:m,u:u,b:b.slice(0,4000),h:hdrs(init.headers)});"
-            + "var p=of.apply(this,arguments);"
-            + "try{p.then(function(r){try{r.clone().text().then(function(t){rec({k:'resp',m:m,u:u,s:r.status,b:(t||'').slice(0,600)});});}catch(e){}});}catch(e){}"
-            + "return p;};}"
-            + "var X=XMLHttpRequest.prototype;var oo=X.open,os=X.send,osh=X.setRequestHeader;"
-            + "X.open=function(m,u){this.__m=m;this.__u=u;this.__h={};return oo.apply(this,arguments);};"
-            + "X.setRequestHeader=function(k,v){try{this.__h[k]=v;}catch(e){}return osh.apply(this,arguments);};"
-            + "X.send=function(b){try{var x=this;"
-            + "rec({k:'req',m:(x.__m||'GET').toUpperCase(),u:abs(x.__u),b:(typeof b==='string'?b:'').slice(0,4000),h:x.__h||{}});"
-            + "x.addEventListener('load',function(){try{rec({k:'resp',m:(x.__m||'GET').toUpperCase(),u:abs(x.__u),s:x.status,b:(x.responseText||'').slice(0,600)});}catch(e){}});"
-            + "}catch(e){}return os.apply(this,arguments);};"
-            + "var fs=HTMLFormElement.prototype.submit;"
-            + "HTMLFormElement.prototype.submit=function(){try{var fd=new FormData(this);var parts=[];fd.forEach(function(v,k){parts.push(k+'='+v);});"
-            + "rec({k:'req',m:'FORM',u:abs(this.action||location.href),b:parts.join('&').slice(0,4000),h:{}});}catch(e){}return fs.apply(this,arguments);};"
-            + "return 'ok';}catch(e){return 'fehler '+e;}})()";
-
-    // Holt die mitgeschriebenen Aufrufe (nur ALDI-Domäne) und leert den Puffer.
-    private static final String JS_COLLECT =
-            "(function(){try{if(!window.__rec)return '[]';"
-            + "var r=window.__rec;window.__rec=[];"
-            + "return JSON.stringify(r.filter(function(x){return /^https?:\\/\\/[^\\/]*alditalk/i.test(x.u||'');}));"
-            + "}catch(e){return '[]';}})()";
-
     // Aufrufe mit diesen Merkmalen werden nie als Buchungs-Vorlage gespeichert.
     private static final Pattern COST_HINT = Pattern.compile(
             "preis|price|€|euro|kauf|purchase|aufladen|topup|top-up|guthaben",
@@ -272,7 +175,7 @@ public class MonitorService extends Service {
 
     // Sammelt den Mitschreiber ein: GETs auf Daten-Endpunkte und Nicht-GET-Aufrufe.
     private void collectCaptured() {
-        web.evaluateJavascript(JS_COLLECT, raw -> {
+        web.evaluateJavascript(PortalScripts.COLLECT, raw -> {
             String res = raw;
             try {
                 Object v = new org.json.JSONTokener(raw).nextValue();
@@ -411,6 +314,11 @@ public class MonitorService extends Service {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        // Die unsichtbare WebView hält die Portal-Sitzung: keine lokalen Dateien,
+        // kein Content-Zugriff, kein gemischtes http.
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -423,7 +331,7 @@ public class MonitorService extends Service {
                     handler.postDelayed(MonitorService.this::runCheck, 8000);
                     // Mitschreiber setzen und alle 5 s die Aufrufe einsammeln.
                     if (logPrefs.getBoolean("recorder", true)) {
-                        web.evaluateJavascript(JS_HOOK, ignored -> { });
+                        web.evaluateJavascript(PortalScripts.HOOK, ignored -> { });
                         for (int k = 1; k <= 6; k++) handler.postDelayed(MonitorService.this::collectCaptured, k * 5000L);
                     }
                 }
@@ -499,7 +407,7 @@ public class MonitorService extends Service {
         boolean force = forceClick;
         forceClick = false;
         if (force) log("Einmal-Klick: schaue auch über 1 GB nach dem Gratis-Knopf");
-        web.evaluateJavascript(JS_CHECK.replace("__FORCE__", force ? "true" : "false"), raw -> {
+        web.evaluateJavascript(PortalScripts.CHECK.replace("__FORCE__", force ? "true" : "false"), raw -> {
             try {
                 // evaluateJavascript liefert die JS-Zeichenkette JSON-kodiert
                 // (mit \-Quotes) - erst entschlüsseln, sonst findet die Suche nichts.
@@ -510,16 +418,21 @@ public class MonitorService extends Service {
                 } catch (Exception ignored) {
                 }
                 logPrefs.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
-                if (result.contains("\"otp\":true")) {
-                    log("ALDI fragt einen Bestätigungscode – wird aus der SMS eingetragen");                    otpAttempts = 0;
+                // Die JS-Antwort ist JSON: Felder über Namen lesen statt per Index-
+                // Suche (bricht sonst, wenn "rest" der letzte Key ist oder ein Komma im Wert steht).
+                org.json.JSONObject parsed = new org.json.JSONObject(result);
+                if (parsed.optBoolean("otp", false)) {
+                    log("ALDI fragt einen Bestätigungscode – wird aus der SMS eingetragen");
+                    otpAttempts = 0;
                     otpSince = System.currentTimeMillis();
                     tryFillOtp();
                     return;
                 }
-                int i = result.indexOf("\"rest\":");
-                int j = i < 0 ? -1 : result.indexOf(',', i);
-                String rest = i < 0 ? null : result.substring(i + 7, j < 0 ? result.length() : j).trim();
-                boolean clicked = result.contains("\"clicked\":\"");
+                Object restObj = parsed.opt("rest");
+                String rest = restObj == null || restObj == org.json.JSONObject.NULL
+                        ? null : String.valueOf(restObj);
+                Object clickedObj = parsed.opt("clicked");
+                boolean clicked = clickedObj != null && clickedObj != org.json.JSONObject.NULL;
                 if (rest != null && !rest.isEmpty() && !"null".equals(rest)) {
                     unreadable = 0;
                     saveRest(rest);
@@ -574,10 +487,21 @@ public class MonitorService extends Service {
             }
             return;
         }
-        web.evaluateJavascript(jsFillOtp(code), result -> log("OTP eingetragen: " + result));
+        web.evaluateJavascript(PortalScripts.fillOtp(code), result -> {
+            log("OTP eingetragen: " + result);
+            // Erst verbrauchen, wenn der Code wirklich in Felder geschrieben wurde –
+            // sonst gibt es keinen Retry (Felder rendern asynchron).
+            if (result != null && !result.contains("\"fields\":0")) {
+                getSharedPreferences(SmsNotifyListener.PREFS, MODE_PRIVATE).edit().remove("code").apply();
+            } else if (otpAttempts++ < 24) {
+                log("OTP: Felder noch nicht da – neuer Versuch");
+                handler.postDelayed(this::tryFillOtp, 5000);
+            }
+        });
     }
 
     // Code, den der Benachrichtigungsdienst seit dem Öffnen der Code-Seite gesehen hat.
+    // Entfernt wird er erst, wenn er erfolgreich eingetragen wurde (tryFillOtp).
     private String latestOtp() {
         SharedPreferences p = getSharedPreferences(SmsNotifyListener.PREFS, MODE_PRIVATE);
         String code = p.getString("code", null);
@@ -585,7 +509,6 @@ public class MonitorService extends Service {
         if (code == null || at < otpSince - 5000 || System.currentTimeMillis() - at > 10 * 60 * 1000L) {
             return null;
         }
-        p.edit().remove("code").apply();
         return code;
     }
 
@@ -593,7 +516,7 @@ public class MonitorService extends Service {
     // WebView-Cookies holen und im HTML suchen - unabhängig davon, ob die
     // unsichtbare WebView die Seite wirklich rendert.
     private void readRestViaHttp() {
-        new Thread(() -> {
+        io.execute(() -> {
             try {
                 String cookie = CookieManager.getInstance().getCookie(PORTAL);
                 HttpURLConnection c = (HttpURLConnection) new URL(PORTAL).openConnection();
@@ -608,8 +531,8 @@ public class MonitorService extends Service {
                     while ((n = in.read(buf)) > 0) html.append(new String(buf, 0, n, "UTF-8"));
                 }
                 c.disconnect();
-                String plain = html.toString().replaceAll("<[^>]+>", " ")
-                        .replace("&nbsp;", " ").replace("&amp;", "&");
+                String plain = android.text.Html.fromHtml(html.toString(),
+                        android.text.Html.FROM_HTML_MODE_LEGACY).toString();
                 String rest = RestParser.parseRest(plain);
                 if (rest != null) {
                     saveRest(rest);
@@ -622,7 +545,7 @@ public class MonitorService extends Service {
             } catch (Exception e) {
                 log("HTTP-Abruf fehlgeschlagen: " + e);
             }
-        }).start();
+        });
     }
 
     // Genauer Weg: denselben Daten-Endpunkt aufrufen, den die Webapp selbst
@@ -633,8 +556,14 @@ public class MonitorService extends Service {
         try {
             org.json.JSONObject o = new org.json.JSONObject(cap);
             String u = o.optString("u", "");
-            if (!"GET".equals(o.optString("m", "GET")) || !u.contains("/scs/")) return;
-            new Thread(() -> {
+            // Ziel-Allowlist: nur ALDI über HTTPS. Eine manipulierte Logzeile darf
+            // die Portal-Cookies nicht an einen fremden Host schicken.
+            String host = hostOf(u);
+            boolean aldiHost = host != null && !host.isEmpty()
+                    && (host.equals("alditalk-kundenportal.de") || host.endsWith(".alditalk-kundenportal.de")
+                        || host.equals("alditalk.de") || host.endsWith(".alditalk.de"));
+            if (!"GET".equals(o.optString("m", "GET")) || !u.startsWith("https://") || !aldiHost || !u.contains("/scs/")) return;
+            io.execute(() -> {
                 try {
                     String cookie = CookieManager.getInstance().getCookie(u);
                     HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
@@ -662,7 +591,7 @@ public class MonitorService extends Service {
                 } catch (Exception e) {
                     log("API-Abruf fehlgeschlagen: " + e);
                 }
-            }).start();
+            });
         } catch (Exception ignored) {
         }
     }
@@ -692,25 +621,42 @@ public class MonitorService extends Service {
             if (!parts[i].isEmpty()) sb.append(parts[i]).append(';');
         }
         sb.append(System.currentTimeMillis()).append(':').append(rest);
-        logPrefs.edit().putString("rest", rest).putString("restHistory", sb.toString()).apply();
+        logPrefs.edit().putString("rest", rest).putString("restHistory", sb.toString())
+                .putLong("restAt", System.currentTimeMillis()).apply();
         RestWidget.update(this);
     }
 
-    private void log(String line) {
+    private String historyCache;
+    private long lastHistoryWrite;
+
+    private synchronized void log(String line) {
         String entry = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.GERMANY)
                 .format(new java.util.Date()) + "  " + line;
         // Kurzer Verlauf für die Details-Ansicht, neueste Zeile zuerst.
-        String[] old = logPrefs.getString("history", "").split("\n");
+        // Der Cache hält die Historie im Speicher; wurde sie in der App geleert,
+        // ist der gespeicherte Wert kürzer und wird neu übernommen.
+        String stored = logPrefs.getString("history", "");
+        if (historyCache == null || stored.length() < historyCache.length()) historyCache = stored;
+        String[] old = historyCache.split("\n");
         StringBuilder history = new StringBuilder(entry).append('\n');
         for (int i = 0; i < Math.min(old.length, 9) && old[i].length() > 0; i++) {
             history.append(old[i]).append('\n');
         }
-        logPrefs.edit().putString("last", entry).putString("history", history.toString()).apply();
+        historyCache = history.toString();
+        SharedPreferences.Editor ed = logPrefs.edit().putString("last", entry);
+        // Historie nicht bei jeder Zeile schreiben: höchstens alle 5 s (IO im Hintergrunddienst).
+        long now = System.currentTimeMillis();
+        if (now - lastHistoryWrite > 5000) {
+            lastHistoryWrite = now;
+            ed.putString("history", historyCache);
+        }
+        ed.apply();
     }
 
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        io.shutdownNow();
         if (web != null) {
             if (presentation != null) {
                 try { presentation.dismiss(); } catch (Exception ignored) { }

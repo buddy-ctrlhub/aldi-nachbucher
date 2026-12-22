@@ -48,7 +48,7 @@ Alles bleibt auf dem Gerät: kein Konto bei uns, kein Tracking, keine Analyse. R
 
 ## Selbst bauen
 
-Am einfachsten mit den Skripten im Repo: `./build-fdroid.sh` erzeugt `build/app-unsigned.apk`, `./build-aab.sh` ein Play-Bundle, `./test.sh` prüft die Parser-Logik. Oder von Hand: du brauchst JDK 17, die Android-Build-Tools (`aapt2`, `d8`, `apksigner`) und ein `android.jar`. Ohne Gradle:
+Am einfachsten mit den Skripten im Repo: `./build-fdroid.sh` erzeugt `build/app-unsigned.apk`, `./build-aab.sh` ein Play-Bundle, `./test.sh` prüft die Parser-Logik und die OTP-Erkennung. Oder von Hand: du brauchst JDK 17, die Android-Build-Tools (`aapt2`, `d8`, `apksigner`) und ein `android.jar`. Ohne Gradle:
 
 1. Ressourcen kompilieren: `aapt2 compile --dir res -o res.zip`
 2. Verknüpfen: `aapt2 link -I android.jar --manifest AndroidManifest.xml --java gen -o base.apk res.zip`

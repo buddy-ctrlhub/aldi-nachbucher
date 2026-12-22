@@ -81,6 +81,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
 
     private volatile boolean running = true;
+    // Nach onDestroy darf kein nachgelagerter JS-Callback mehr UI/WebView anfassen.
+    private volatile boolean destroyed;
+    private android.window.OnBackInvokedCallback backCallback;
     // Nur messen, solange die App sichtbar ist - sonst zieht der Speedtest im Hintergrund Daten.
     private volatile boolean visible;
     private Thread worker;
@@ -240,6 +243,14 @@ public class MainActivity extends Activity {
         numField.setTextColor(INK);
         numField.setHintTextColor(MUTED);
         loginCard.addView(numField);
+        // Erklärung direkt über dem Passwortfeld, nicht erst unter dem Button.
+        TextView privacy = new TextView(this);
+        privacy.setText("Deine Daten bleiben in der App – das Passwort wird nie gespeichert.");
+        privacy.setTextSize(11);
+        privacy.setTextColor(MUTED);
+        privacy.setLineSpacing(0, 1.3f);
+        privacy.setPadding(0, dp(8), 0, dp(4));
+        loginCard.addView(privacy);
         pwField = new EditText(this);
         pwField.setHint("Passwort");
         pwField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -258,13 +269,6 @@ public class MainActivity extends Activity {
         pressFeedback(doLogin);
         doLogin.setOnClickListener(v -> startLogin());
         loginCard.addView(doLogin, matchWrap(dp(10)));
-        TextView privacy = new TextView(this);
-        privacy.setText("Deine Daten bleiben in der App – das Passwort wird nie gespeichert.");
-        privacy.setTextSize(11);
-        privacy.setTextColor(MUTED);
-        privacy.setLineSpacing(0, 1.3f);
-        privacy.setPadding(0, dp(8), 0, 0);
-        loginCard.addView(privacy);
         body.addView(loginCard, matchWrap(dp(12)));
 
         loggedInRow = new LinearLayout(this);
@@ -324,6 +328,11 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        // Die WebView hält die Portal-Sitzung und sieht Passwörter: keine lokalen
+        // Dateien, kein Content-Zugriff, kein gemischtes http.
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -387,6 +396,14 @@ public class MainActivity extends Activity {
         container.addView(overlay, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(container);
+
+        // Predictive Back (Android 13+): die Zurück-Geste läuft am deprecated
+        // onBackPressed vorbei, darum hier explizit registrieren.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            backCallback = this::handleBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
 
         updateChip();
 
@@ -510,10 +527,12 @@ public class MainActivity extends Activity {
         }
         loginNum = num;
         loginPw = pw;
+        // Das Passwort lebt nur in loginPw (Speicher) - das Feld wird sofort geleert.
+        pwField.setText("");
         loginSteps = 0;
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(pwField.getWindowToken(), 0);
-        setStatus("Anmeldung läuft …");
+        setStatus("Schritt 1 von 3 · Anmeldung läuft …");
         web.loadUrl(MonitorService.PORTAL);
     }
 
@@ -528,8 +547,9 @@ public class MainActivity extends Activity {
             return;
         }
         ui.postDelayed(() -> {
-            if (loginPw == null) return;
-            web.evaluateJavascript(jsFillLogin(loginNum, loginPw), result -> {
+            if (loginPw == null || destroyed || web == null) return;
+            web.evaluateJavascript(PortalScripts.fillLogin(loginNum, loginPw), result -> {
+                if (destroyed) return;
                 prefs.edit().putString("last", "Login-Schritt: " + result).apply();
                 if (result.contains("otp")) {
                     askOtp();
@@ -540,7 +560,7 @@ public class MainActivity extends Activity {
                     // Formular noch nicht da: gleiche Seite erneut versuchen.
                     driveLogin();
                 } else {
-                    setStatus("Fast fertig …");
+                    setStatus("Schritt 2 von 3 · Fast fertig …");
                 }
             });
         }, 2500);
@@ -557,7 +577,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Bestätigen", (d, w) -> {
                     String code = input.getText().toString().trim();
                     if (!code.isEmpty()) {
-                        web.evaluateJavascript(MonitorService.jsFillOtp(code),
+                        web.evaluateJavascript(PortalScripts.fillOtp(code),
                                 r -> setStatus("Code eingetragen – einen Moment …"));
                     }
                 })
@@ -571,56 +591,9 @@ public class MainActivity extends Activity {
         loginCard.setVisibility(View.GONE);
         loggedInRow.setVisibility(View.VISIBLE);
         prefs.edit().putBoolean("loggedIn", true).apply();
-        setStatus("Alles automatisch – du musst nichts tun. Unter 1 GB wird das kostenlose +1 GB gebucht.");
+        setStatus("Schritt 3 von 3 · Alles automatisch – du musst nichts tun. Unter 1 GB wird das kostenlose +1 GB gebucht.");
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(pwField.getWindowToken(), 0);
-    }
-
-    private static String jsQuote(String s) {
-        return s.replace("\\", "\\\\").replace("'", "\\'")
-                .replace("\n", "\\n").replace("\r", "\\r")
-                .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
-    }
-
-    private static String jsFillLogin(String num, String pw) {
-        return "(function(){"
-                + "var num='" + jsQuote(num) + "',pw='" + jsQuote(pw) + "';"
-                + "function setVal(el,v){"
-                + "var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;"
-                + "el.focus();setter.call(el,v);"
-                + "el.dispatchEvent(new Event('input',{bubbles:true}));"
-                + "el.dispatchEvent(new Event('change',{bubbles:true}));}"
-                + "function realClick(el){"
-                + "try{var r=el.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;"
-                + "var t=el.ownerDocument.elementFromPoint(x,y)||el;"
-                + "var opts={bubbles:true,cancelable:true,view:el.ownerDocument.defaultView,clientX:x,clientY:y};"
-                + "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(ev){"
-                + "var C=(ev.indexOf('pointer')===0&&el.ownerDocument.defaultView.PointerEvent)?el.ownerDocument.defaultView.PointerEvent:el.ownerDocument.defaultView.MouseEvent;"
-                + "t.dispatchEvent(new C(ev,opts));});"
-                + "}catch(e){el.click();}}"
-                + "var docs=[document];"
-                + "var fr=document.querySelectorAll('iframe');"
-                + "for(var i=0;i<fr.length;i++){try{var d=fr[i].contentDocument;if(d&&d.body)docs.push(d);}catch(e){}}"
-                + "var txt='';docs.forEach(function(d){txt+='\\n'+d.body.innerText;});"
-                + "if(/verify otp|verification code/i.test(txt))return JSON.stringify({state:'otp'});"
-                + "var filled=0;"
-                + "docs.forEach(function(d){"
-                + "[].slice.call(d.querySelectorAll('input')).forEach(function(i){"
-                + "if(i.offsetParent===null)return;"
-                + "var t=(i.type||'text').toLowerCase();"
-                + "if(t==='password'){if(i.value!==pw){setVal(i,pw);filled++;}return;}"
-                + "if(t==='checkbox'){if(!i.checked)i.click();return;}"
-                + "if((t==='text'||t==='tel'||t==='number'||t==='email')&&!i.value){setVal(i,num);filled++;}"
-                + "});});"
-                + "var hit=null;"
-                + "docs.forEach(function(d){"
-                + "[].slice.call(d.querySelectorAll('*')).forEach(function(el){"
-                + "var t=(el.innerText||'').trim().toLowerCase();"
-                + "if((t==='anmelden'||t==='weiter'||t==='einloggen')&&(!hit||t.length<hit[0].length))hit=[t,el];"
-                + "});});"
-                + "if(hit)realClick(hit[1]);"
-                + "return JSON.stringify({state:'filled',filled:filled,clicked:hit?hit[0]:null});"
-                + "})()";
     }
 
     private void setStatus(String s) {
@@ -876,6 +849,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Löscht das mitgeschriebene API-Log und den letzten Kandidaten-Call.
+    private void deleteApiLog() {
+        try {
+            java.io.File f = new java.io.File(getExternalFilesDir(null), "api-log.json");
+            boolean deleted = !f.exists() || f.delete();
+            prefs.edit().remove("captured").apply();
+            Toast.makeText(this, deleted ? "API-Log gelöscht" : "Löschen fehlgeschlagen",
+                    Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Löschen fehlgeschlagen: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
     // Einstellungen: alles, was die App kann, in einem Dialog -
     // Allgemein und Erweitert, jeder Schalter wirkt sofort.
     private void showSettings() {
@@ -895,6 +881,7 @@ public class MainActivity extends Activity {
 
         addSection(box, "Werkzeuge");
         box.addView(settingButton("API-Log teilen", this::shareApiLog));
+        box.addView(settingButton("API-Log löschen", this::deleteApiLog));
         box.addView(settingButton("Log leeren", () ->
                 prefs.edit().putString("history", "").putString("last", "").apply()));
         box.addView(settingButton("Neu anmelden", () -> {
@@ -1030,11 +1017,21 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Zeigt, wann zuletzt geprüft wurde - damit man sieht, dass der Dienst lebt.
+    // Zeigt, wann zuletzt geprüft wurde (und wie frisch das ist) plus die letzte
+    // Meldung des Dienstes - damit man das Ergebnis ohne Toast sieht.
     private void showLastCheck() {
         long t = prefs.getLong("lastCheck", 0);
-        checkValue.setText(t == 0 ? "" : "Letzte Prüfung: " + new java.text.SimpleDateFormat(
-                "HH:mm", Locale.GERMANY).format(new java.util.Date(t)));
+        if (t == 0) {
+            checkValue.setText("");
+            return;
+        }
+        long min = Math.max(0, (System.currentTimeMillis() - t) / 60000);
+        String age = min == 0 ? "gerade eben" : "vor " + min + " Min.";
+        String last = prefs.getString("last", "").replaceFirst("^\\d{2}:\\d{2}:\\d{2}\\s+", "");
+        if (last.length() > 90) last = last.substring(0, 90) + "…";
+        checkValue.setText("Letzte Prüfung: "
+                + new java.text.SimpleDateFormat("HH:mm", Locale.GERMANY).format(new java.util.Date(t))
+                + " (" + age + ")" + (last.isEmpty() ? "" : " · " + last));
     }
 
     // Öffnet die App-Info: dort gibt es bei Xiaomi/HyperOS oben rechts die drei
@@ -1091,9 +1088,19 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    // Zurück schließt zuerst das Portal-Fenster, statt die App zu beenden.
+    private void handleBack() {
+        if (overlay != null && overlay.getVisibility() == View.VISIBLE) {
+            showLogin(false);
+        } else {
+            finish();
+        }
+    }
+
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        // Zurück schließt zuerst das Portal-Fenster, statt die App zu beenden.
+        // Unter Android 13+ übernimmt der OnBackInvokedCallback; hier der Alt-Pfad.
         if (overlay != null && overlay.getVisibility() == View.VISIBLE) {
             showLogin(false);
             return;
@@ -1103,6 +1110,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
+        // Passwort/Rufnummer nicht im Speicher der zerstörten Activity zurücklassen.
+        loginPw = null;
+        loginNum = null;
+        if (backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backCallback = null;
+        }
         running = false;
         if (worker != null) worker.interrupt();
         ui.removeCallbacksAndMessages(null);

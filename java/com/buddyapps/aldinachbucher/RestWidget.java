@@ -20,12 +20,17 @@ public class RestWidget extends AppWidgetProvider {
         SharedPreferences p = c.getSharedPreferences("log", Context.MODE_PRIVATE);
         String rest = p.getString("rest", null);
         String last = p.getString("last", "");
+        long at = p.getLong("restAt", 0);
+        String stamp = at > 0
+                ? " · stand " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+                        .format(new java.util.Date(at))
+                : "";
 
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_rest);
         v.setTextViewText(R.id.widget_value,
                 rest != null ? rest.replace('.', ',') + " GB" : "–");
         v.setTextViewText(R.id.widget_sub,
-                rest != null ? "ALDI-Nachbucher" : (last.isEmpty() ? "Noch kein Wert" : "wartet …"));
+                rest != null ? "ALDI-Nachbucher" + stamp : (last.isEmpty() ? "Noch kein Wert" : "wartet …"));
 
         PendingIntent open = PendingIntent.getActivity(c, 0,
                 new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE

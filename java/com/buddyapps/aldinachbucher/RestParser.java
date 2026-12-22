@@ -3,15 +3,30 @@ package com.buddyapps.aldinachbucher;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reine Parser-Logik (ohne Android), damit sie testbar ist:
  * Restvolumen aus Portal-Text und aus API-JSON lesen.
  * JSON wird selbst gelesen (Map/List/Number/String) - so hängt die Logik
  * weder an Android noch an einer org.json-Implementierung.
+ *
+ * Fehler werden abgelehnt statt halb geparst: kaputtes/abgeschnittenes JSON
+ * liefert null, nie eine halb gefüllte Map.
  */
 public final class RestParser {
+
+    // Einmal kompiliert statt bei jedem Aufruf.
+    private static final Pattern GB_TEXT =
+            Pattern.compile("Noch\\s*([\\d.,]+)\\s*GB", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MB_TEXT =
+            Pattern.compile("Noch\\s*([\\d.,]+)\\s*MB", Pattern.CASE_INSENSITIVE);
+
+    // Tief verschachteltes JSON darf keinen StackOverflow auslösen.
+    private static final int MAX_DEPTH = 32;
 
     private RestParser() {
     }
@@ -23,83 +38,158 @@ public final class RestParser {
      */
     public static String parseRest(String txt) {
         if (txt == null) return null;
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("Noch\\s*([\\d.,]+)\\s*GB", java.util.regex.Pattern.CASE_INSENSITIVE)
-                .matcher(txt);
-        if (m.find()) return normalize(m.group(1));
-        m = java.util.regex.Pattern
-                .compile("Noch\\s*([\\d.,]+)\\s*MB", java.util.regex.Pattern.CASE_INSENSITIVE)
-                .matcher(txt);
+        Matcher m = GB_TEXT.matcher(txt);
+        if (m.find()) return germanNumber(m.group(1));
+        m = MB_TEXT.matcher(txt);
         if (m.find()) {
-            String mb = normalize(m.group(1));
-            try {
-                return String.format(java.util.Locale.US, "%.3f", Double.parseDouble(mb) / 1024);
-            } catch (Exception e) {
-                return null;
-            }
+            Double mb = parseGerman(m.group(1));
+            if (mb == null) return null;
+            double gb = mb / 1024;
+            // 0,5 MB darf nicht zu "0.000 GB" gerundet werden.
+            return String.format(Locale.US, gb < 0.01 ? "%.5f" : "%.3f", gb);
         }
         return null;
     }
 
-    // "1,2" -> "1.2"
-    static String normalize(String n) {
-        return n == null ? null : n.replace(',', '.');
+    /**
+     * Deutsche Zahl aus dem Portaltext: Punkt gruppiert Tausender, Komma ist
+     * das Dezimalzeichen ("1.234,5" -> 1234.5). Ein Punkt ohne Komma zählt nur
+     * als Tausender, wenn er sauber in 3er-Gruppen steht ("1.234" -> 1234,
+     * "0.5" -> 0.5).
+     */
+    static String germanNumber(String n) {
+        Double d = parseGerman(n);
+        if (d == null) return null;
+        String s = String.valueOf(d);
+        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
     }
 
-    /**
-     * Sucht in der API-Antwort ein Restvolumen: Schlüssel mit
-     * remaining/rest/left gewinnen, MB wird in GB umgerechnet.
-     */
+    static Double parseGerman(String n) {
+        if (n == null) return null;
+        String s = n.trim();
+        if (s.isEmpty()) return null;
+        boolean comma = s.indexOf(',') >= 0;
+        boolean dot = s.indexOf('.') >= 0;
+        if (comma && dot) {
+            s = s.replace(".", "").replace(',', '.');
+        } else if (comma) {
+            s = s.replace(',', '.');
+        } else if (dot && s.matches("\\d{1,3}(\\.\\d{3})+")) {
+            s = s.replace(".", "");
+        }
+        try {
+            return Double.valueOf(s);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Sucht in der API-Antwort ein Restvolumen; MB/KB/Bytes werden in GB umgerechnet. */
     public static String parseJsonRest(String json) {
         if (json == null) return null;
         try {
-            return walkJson(new Json(json).root(), "");
+            return walkJson(new Json(json).root(), "", 0);
         } catch (Exception e) {
             return null;
         }
     }
 
-    private static String walkJson(Object node, String path) {
+    // Zerlegt camelCase/snake_case in Wörter: "remainingVolumeMb" -> [remaining, volume, mb].
+    private static String[] words(String key) {
+        String spaced = key.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT);
+        String[] raw = spaced.split("[^a-z0-9]+");
+        // split() behält leere Treffer am Anfang (z. B. vor einem Emoji) – die zählen nicht.
+        int n = 0;
+        for (String r : raw) if (!r.isEmpty()) n++;
+        String[] out = new String[n];
+        int k = 0;
+        for (String r : raw) if (!r.isEmpty()) out[k++] = r;
+        return out;
+    }
+
+    private static boolean isRestWord(String w) {
+        return w.equals("remaining") || w.equals("rest") || w.equals("left");
+    }
+
+    private static boolean isVolumeWord(String w) {
+        return w.equals("volume") || w.equals("data") || w.equals("traffic") || w.equals("quota")
+                || w.equals("gb") || w.equals("mb") || w.equals("kb")
+                || w.equals("byte") || w.equals("bytes");
+    }
+
+    // Diese Wörter disqualifizieren einen Treffer: "remainingDays"/"remainingSms"
+    // ist kein Volumen, sondern eine Anzahl.
+    private static boolean isCountWord(String w) {
+        return w.equals("days") || w.equals("day") || w.equals("sms") || w.equals("minutes")
+                || w.equals("minute") || w.equals("hours") || w.equals("hour") || w.equals("seconds")
+                || w.equals("second") || w.equals("count") || w.equals("percent") || w.equals("pct")
+                || w.equals("price") || w.equals("rate") || w.equals("money") || w.equals("euro")
+                || w.equals("cents") || w.equals("items") || w.equals("users") || w.equals("messages")
+                || w.equals("date") || w.equals("time");
+    }
+
+    private static String walkJson(Object node, String path, int depth) {
+        if (depth > MAX_DEPTH) return null;
         if (node instanceof Map) {
             for (Map.Entry<?, ?> e : ((Map<?, ?>) node).entrySet()) {
-                String hit = walkJson(e.getValue(), path + "/" + e.getKey());
+                String hit = walkJson(e.getValue(), path + "/" + e.getKey(), depth + 1);
                 if (hit != null) return hit;
             }
         } else if (node instanceof List) {
             List<?> l = (List<?>) node;
             for (int i = 0; i < l.size(); i++) {
-                String hit = walkJson(l.get(i), path + "[" + i + "]");
+                String hit = walkJson(l.get(i), path + "[" + i + "]", depth + 1);
                 if (hit != null) return hit;
             }
         } else if (node instanceof Number || (node instanceof String
                 && ((String) node).matches("[0-9]+(?:[.,][0-9]+)?"))) {
-            String p = path.toLowerCase(java.util.Locale.ROOT);
-            if (p.contains("remaining") || p.contains("rest") || p.contains("left")) {
+            String leafKey = path.substring(path.lastIndexOf('/') + 1);
+            String[] leaf = words(leafKey);
+            boolean rest = false;
+            for (String w : words(path)) {
+                if (isRestWord(w)) rest = true;
+            }
+            boolean volume = false;
+            boolean count = false;
+            for (String w : leaf) {
+                if (isVolumeWord(w)) volume = true;
+                if (isCountWord(w)) count = true;
+            }
+            // "left" allein reicht; zusammengesetzte Keys brauchen ein Volumen-Wort.
+            if (rest && !count && (volume || leaf.length == 1)) {
                 try {
                     double d = Double.parseDouble(node.toString().replace(',', '.'));
-                    if (p.contains("mb")) d = d / 1024;
-                    if (d >= 0 && d < 1000) {
-                        return String.format(java.util.Locale.US, "%.2f", d);
+                    for (String w : leaf) {
+                        if (w.equals("mb")) d = d / 1024;
+                        else if (w.equals("kb")) d = d / (1024 * 1024);
+                        else if (w.equals("byte") || w.equals("bytes")) d = d / (1024 * 1024 * 1024);
                     }
-                } catch (Exception ignored) {
+                    if (d >= 0 && d < 1000) {
+                        return String.format(Locale.US, "%.2f", d);
+                    }
+                } catch (NumberFormatException ignored) {
                 }
             }
         }
         return null;
     }
 
-    /** Minimaler, toleranter JSON-Leser: Map, List, Number, String, Boolean, null. */
+    /** Minimaler JSON-Leser: Map, List, Number, String, Boolean, null - strikt, nicht tolerant. */
     private static final class Json {
         private final String s;
         private int i;
 
         Json(String s) {
-            this.s = s;
+            // Ein BOM am Anfang ist kein Inhalt.
+            this.s = s.startsWith("\uFEFF") ? s.substring(1) : s;
         }
 
         Object root() {
             skip();
-            return value();
+            Object v = value();
+            skip();
+            if (i != s.length()) throw new IllegalStateException("Inhalt nach dem JSON bei " + i);
+            return v;
         }
 
         private void skip() {
@@ -108,7 +198,7 @@ public final class RestParser {
 
         private Object value() {
             skip();
-            if (i >= s.length()) throw new IllegalStateException("ende");
+            if (i >= s.length()) throw new IllegalStateException("JSON endet bei " + i);
             char c = s.charAt(i);
             if (c == '{') return obj();
             if (c == '[') return arr();
@@ -124,17 +214,21 @@ public final class RestParser {
             i++; // {
             skip();
             if (i < s.length() && s.charAt(i) == '}') { i++; return m; }
-            while (i < s.length()) {
+            while (true) {
                 skip();
                 String k = str();
                 skip();
-                i++; // :
+                if (i >= s.length() || s.charAt(i) != ':') {
+                    throw new IllegalStateException("':' erwartet bei " + i);
+                }
+                i++;
                 m.put(k, value());
                 skip();
+                if (i >= s.length()) throw new IllegalStateException("Objekt nicht geschlossen");
                 char c = s.charAt(i++);
                 if (c == '}') return m;
+                if (c != ',') throw new IllegalStateException("',' oder '}' erwartet bei " + (i - 1));
             }
-            return m;
         }
 
         private List<Object> arr() {
@@ -142,23 +236,28 @@ public final class RestParser {
             i++; // [
             skip();
             if (i < s.length() && s.charAt(i) == ']') { i++; return l; }
-            while (i < s.length()) {
+            while (true) {
                 l.add(value());
                 skip();
+                if (i >= s.length()) throw new IllegalStateException("Array nicht geschlossen");
                 char c = s.charAt(i++);
                 if (c == ']') return l;
+                if (c != ',') throw new IllegalStateException("',' oder ']' erwartet bei " + (i - 1));
             }
-            return l;
         }
 
         private String str() {
-            StringBuilder b = new StringBuilder();
-            if (i >= s.length() || s.charAt(i) != '"') return "";
+            if (i >= s.length() || s.charAt(i) != '"') {
+                throw new IllegalStateException("String erwartet bei " + i);
+            }
             i++;
+            StringBuilder b = new StringBuilder();
+            boolean closed = false;
             while (i < s.length()) {
                 char c = s.charAt(i++);
-                if (c == '"') break;
-                if (c == '\\' && i < s.length()) {
+                if (c == '"') { closed = true; break; }
+                if (c == '\\') {
+                    if (i >= s.length()) throw new IllegalStateException("Escape am Ende");
                     char e = s.charAt(i++);
                     switch (e) {
                         case 'n': b.append('\n'); break;
@@ -167,6 +266,7 @@ public final class RestParser {
                         case 'b': b.append('\b'); break;
                         case 'f': b.append('\f'); break;
                         case 'u':
+                            if (i + 4 > s.length()) throw new IllegalStateException("unvollständiges \\u");
                             b.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
                             i += 4;
                             break;
@@ -176,13 +276,20 @@ public final class RestParser {
                     b.append(c);
                 }
             }
+            if (!closed) throw new IllegalStateException("String nicht geschlossen");
             return b.toString();
         }
 
         private Number num() {
             int st = i;
             while (i < s.length() && "-+.eE0123456789".indexOf(s.charAt(i)) >= 0) i++;
-            return Double.valueOf(s.substring(st, i));
+            if (st == i) throw new IllegalStateException("Zahl erwartet bei " + i);
+            String n = s.substring(st, i);
+            try {
+                return Double.valueOf(n);
+            } catch (NumberFormatException e) {
+                throw new IllegalStateException("kaputte Zahl: " + n);
+            }
         }
     }
 }

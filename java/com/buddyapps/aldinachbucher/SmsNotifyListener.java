@@ -54,7 +54,7 @@ public class SmsNotifyListener extends NotificationListenerService {
                 .apply();
     }
 
-    private static String findCode(String text) {
+    static String findCode(String text) {
         Matcher m = CODE_NEAR_KEYWORD.matcher(text);
         if (m.find()) return m.group(1);
         m = CODE.matcher(text);

@@ -29,6 +29,34 @@ public class RestParserTest {
         eq("kein Volumen", null, RestParser.parseJsonRest("{\"data\":{\"price\":5}}"));
         eq("kaputtes JSON", null, RestParser.parseJsonRest("nicht json"));
 
+        // Deutsche Zahlen: Punkt gruppiert, Komma ist dezimal
+        eq("Tausender + Komma", "1234.5", RestParser.parseRest("Noch 1.234,5 GB von 50 GB"));
+        eq("nur Tausenderpunkt", "1234", RestParser.parseRest("Noch 1.234 GB"));
+        eq("kleine MB runden nicht auf 0", "0.00049", RestParser.parseRest("Noch 0,5 MB"));
+
+        // Schlüssel-Heuristik matcht Wörter, keine Substrings
+        eq("remainingDays ist kein Volumen", null, RestParser.parseJsonRest("{\"data\":{\"remainingDays\":5}}"));
+        eq("interestRate ist kein Rest", null, RestParser.parseJsonRest("{\"data\":{\"interestRate\":3.5}}"));
+        eq("restaurant ist kein Rest", null, RestParser.parseJsonRest("{\"restaurant\":5}"));
+
+        // Kaputtes/abgeschnittenes JSON wird abgelehnt statt halb geparst
+        eq("abgeschnittenes JSON", null, RestParser.parseJsonRest("{\"data\":{\"remainingVol"));
+        eq("fehlender Doppelpunkt", null, RestParser.parseJsonRest("{\"remaining\" 5}"));
+        eq("fehlendes Komma", null, RestParser.parseJsonRest("{\"remaining\":5 \"x\":1}"));
+        eq("unvollständiges Unicode-Escape", null, RestParser.parseJsonRest("{\"remaining\":\"" + "\\" + "u12\"}"));
+        eq("negativer Rest", null, RestParser.parseJsonRest("{\"remaining\":-5}"));
+
+        // Tief verschachtelt: kein StackOverflow, sondern null
+        StringBuilder deep = new StringBuilder();
+        for (int i = 0; i < 40; i++) deep.append("{\"a\":");
+        deep.append("{\"remaining\":5}");
+        for (int i = 0; i < 40; i++) deep.append('}');
+        eq("zu tiefes JSON", null, RestParser.parseJsonRest(deep.toString()));
+
+        // Surrogatpaar aus zwei Unicode-Escapes bleibt ein gültiger Key
+        String bs = "\\";
+        eq("Surrogatpaar im Key", "5.00", RestParser.parseJsonRest("{\"" + bs + "uD83D" + bs + "uDE00rest\":5}"));
+
         System.out.println(failed == 0 ? "ALLE TESTS OK" : failed + " TEST(S) FEHLGESCHLAGEN");
         if (failed > 0) System.exit(1);
     }
