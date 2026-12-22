@@ -454,6 +454,20 @@ public class MainActivity extends Activity {
         body.addView(bottomRow);
         body.addView(logValue, matchWrap(dp(6)));
 
+        // API-Log teilen: so kommt die gesammelte Ausbeute zum Auswerten
+        // in den Chat, ohne dass jemand sie vom Gerät kratzen muss.
+        Button export = new Button(this);
+        export.setText("API-Log teilen");
+        export.setTextSize(15);
+        export.setTextColor(BLUE);
+        export.setAllCaps(false);
+        export.setStateListAnimator(null);
+        export.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
+                rounded(CARD, 16, true), null));
+        pressFeedback(export);
+        export.setOnClickListener(v -> shareApiLog());
+        body.addView(export, matchWrap(dp(8)));
+
         worker = new Thread(this::loop);
         worker.start();
     }
@@ -781,6 +795,44 @@ public class MainActivity extends Activity {
             loggedInRow.setVisibility(View.GONE);
         }
         logValue.setText(prefs.getString("last", ""));
+    }
+
+    // Kopiert das API-Log in Downloads und öffnet das Teilen-Menü.
+    // Ab Android 10 ohne Berechtigung über MediaStore; davor als Text teilen.
+    private void shareApiLog() {
+        try {
+            java.io.File f = new java.io.File(getExternalFilesDir(null), "api-log.json");
+            if (!f.exists() || f.length() == 0) {
+                Toast.makeText(this, "Noch kein Log gesammelt", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent send;
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+                        "aldi-api-log-" + System.currentTimeMillis() + ".json");
+                cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                android.net.Uri target = getContentResolver().insert(
+                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (target == null) throw new IllegalStateException("kein Ziel");
+                try (java.io.InputStream in = new java.io.FileInputStream(f);
+                     java.io.OutputStream out = getContentResolver().openOutputStream(target)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                send = new Intent(Intent.ACTION_SEND).setType("application/json")
+                        .putExtra(Intent.EXTRA_STREAM, target)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, new String(b, "UTF-8"));
+            }
+            startActivity(Intent.createChooser(send, "API-Log teilen"));
+        } catch (Exception e) {
+            Toast.makeText(this, "Teilen fehlgeschlagen: " + e, Toast.LENGTH_LONG).show();
+        }
     }
 
     // Öffnet die App-Info: dort gibt es bei Xiaomi/HyperOS oben rechts die drei
