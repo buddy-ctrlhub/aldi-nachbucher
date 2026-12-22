@@ -432,10 +432,18 @@ public class MainActivity extends Activity {
         logValue.setVisibility(View.GONE);
         details.setOnClickListener(v -> {
             boolean show = logValue.getVisibility() != View.VISIBLE;
-            logValue.setVisibility(show ? View.VISIBLE : View.GONE);
             details.setText(show ? "Details ▾" : "Details ▸");
-            if (show) logValue.setText(prefs.getString("history",
-                    prefs.getString("last", "Noch keine Einträge.")));
+            if (show) {
+                logValue.setText(prefs.getString("history",
+                        prefs.getString("last", "Noch keine Einträge.")));
+                logValue.setAlpha(0f);
+                logValue.setVisibility(View.VISIBLE);
+                logValue.animate().alpha(1f).setDuration(150).start();
+            } else {
+                // Ausblenden ist schneller als Einblenden - das wirkt flott.
+                logValue.animate().alpha(0f).setDuration(120)
+                        .withEndAction(() -> logValue.setVisibility(View.GONE)).start();
+            }
         });
         // Unten: Details-Pfeil links, Portal-Link daneben rechts.
         LinearLayout bottomRow = new LinearLayout(this);
@@ -664,8 +672,7 @@ public class MainActivity extends Activity {
                 pingValue.setText(shownPing < 0 ? "…" : shownPing + " ms");
                 trafficValue.setText(String.format(Locale.GERMANY, "%.2f GB seit Neustart", shownGb));
                 // Restvolumen und Verlauf live nachziehen, während die App offen ist.
-                String rest = prefs.getString("rest", null);
-                restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : "…");
+                showRest(prefs.getString("rest", null));
                 chart.setHistory(prefs.getString("restHistory", ""));
                 showLastCheck();
             });
@@ -779,7 +786,9 @@ public class MainActivity extends Activity {
         }
         String rest = prefs.getString("rest", null);
         boolean loggedIn = prefs.getBoolean("loggedIn", false);
-        restValue.setText(rest != null ? rest.replace('.', ',') + " GB" : (loggedIn ? "…" : "–"));
+        if (rest != null) showRest(rest);
+        else if (loggedIn) showRest(null);
+        else restValue.setText("–");
         chart.setHistory(prefs.getString("restHistory", ""));
         showLastCheck();
         // Letzter abgefangener API-Aufruf (Kandidat fürs Nachbuchen per API).
@@ -840,6 +849,31 @@ public class MainActivity extends Activity {
             startActivity(Intent.createChooser(send, "API-Log teilen"));
         } catch (Exception e) {
             Toast.makeText(this, "Teilen fehlgeschlagen: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // Kurzes Aufploppen, wenn sich ein Wert ändert: von 1.06 auf 1, 180 ms ease-out.
+    // Bei deaktivierten Animationen (System-Einstellung) passiert nichts.
+    private void pop(android.view.View v) {
+        if (v == null) return;
+        float scale = android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        if (scale == 0f) return;
+        v.animate().cancel();
+        v.setScaleX(1.06f);
+        v.setScaleY(1.06f);
+        v.setAlpha(0.7f);
+        v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2f))
+                .start();
+    }
+
+    // Zeigt einen neuen Restwert - nur bei echter Änderung kurz aufploppen.
+    private void showRest(String rest) {
+        String shown = rest != null ? rest.replace('.', ',') + " GB" : "…";
+        if (!shown.contentEquals(restValue.getText())) {
+            restValue.setText(shown);
+            pop(restValue);
         }
     }
 
