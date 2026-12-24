@@ -37,7 +37,7 @@ Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder 
 | --- | --- |
 | `INTERNET` | das ALDI-Portal |
 | Benachrichtigungszugriff | Bestätigungscode aus der SMS-Benachrichtigung |
-| `FOREGROUND_SERVICE(_DATA_SYNC)` | die Überwachung im Hintergrund |
+| `FOREGROUND_SERVICE(_SPECIAL_USE)` | die Überwachung im Hintergrund |
 | `POST_NOTIFICATIONS` | die Benachrichtigung des Dienstes |
 | `RECEIVE_BOOT_COMPLETED` | Autostart nach Neustart |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Dauerbetrieb unter Samsung erlauben |
