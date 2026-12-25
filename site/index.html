@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#202B78">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ALDI-Nachbucher – nie wieder gedrosselt">
-<meta property="og:description" content="Unter 1 GB bucht die App das kostenlose +1 GB deines ALDI-TALK-Tarifs automatisch nach – im Hintergrund.">
+<meta property="og:description" content="ALDI-Nachbucher bucht bei „Unendlich nachbuchen“ automatisch das kostenlose +1 GB nach, sobald unter 1 GB übrig ist – im Hintergrund, ohne die ALDI-TALK-App zu öffnen.">
 <meta property="og:url" content="https://aldi-nachbucher.surge.sh/">
 <meta property="og:locale" content="de_DE">
 <meta name="twitter:card" content="summary">
@@ -19,19 +19,13 @@
 <script src="site.js" defer></script>
 </head>
 <body>
+
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 108 108" width="34" height="34">
-          <rect width="108" height="108" rx="24" fill="#202B78"/>
-          <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
-          <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="54" cy="63" r="4" fill="#fff"/>
-        </svg>
-      </span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 108 108" width="34" height="34"><rect width="108" height="108" rx="24" fill="#202B78"/><path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/><path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="54" cy="63" r="4" fill="#fff"/></svg></span>
       <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
     </a>
     <nav class="nav" aria-label="Hauptnavigation">
@@ -53,7 +47,7 @@
       <div>
         <p class="eyebrow">ALDI TALK · Unendlich nachbuchen</p>
         <h1 id="hero-title">Nie wieder <span class="accent">64 kbit/s.</span></h1>
-        <p class="lede">Dein ALDI-TALK-Tarif mit „Unendlich nachbuchen“: Sobald weniger als 1 GB übrig ist, bucht die App das kostenlose <strong>+1 GB</strong> automatisch nach – im Hintergrund, ohne dass du die ALDI-TALK-App öffnen musst.</p>
+        <p class="lede">Unter 1 GB Restvolumen bucht die App das kostenlose <strong>+1&nbsp;GB</strong> automatisch nach – im Hintergrund, ohne die ALDI&#8209;TALK&#8209;App.</p>
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -63,38 +57,32 @@
         </div>
         <p class="release" aria-live="polite">
           <span class="rel-dot" aria-hidden="true"></span>
-          <span data-release>Neueste Version wird geladen …</span>
+          <span data-release>Version wird geladen …</span>
         </p>
       </div>
 
-      <div class="sheet">
-        <div class="sheet-head">
-          <h2>Kurzfassung</h2>
-          <span>Android 8+</span>
+      <div class="preview" role="img" aria-label="Beispiel: Restvolumen 0,8 GB – die App bucht automatisch das kostenlose +1 GB nach">
+        <div class="preview-top">
+          <span class="preview-label">Restvolumen</span>
+          <span class="status">Automatik aktiv</span>
         </div>
-        <dl>
-          <div class="sheet-row">
-            <dt>Auslöser</dt>
-            <dd>Weniger als 1 GB Restvolumen im Tarif</dd>
-          </div>
-          <div class="sheet-row">
-            <dt>Aktion</dt>
-            <dd>Kostenloses „+1 GB“ im Kundenportal buchen</dd>
-          </div>
-          <div class="sheet-row">
-            <dt>Anmeldung</dt>
-            <dd>Über eigene Felder; das Passwort wird nie gespeichert</dd>
-          </div>
-          <div class="sheet-row">
-            <dt>Betrieb</dt>
-            <dd>Hintergrunddienst mit Autostart nach Neustart</dd>
-          </div>
-          <div class="sheet-row">
-            <dt>Update</dt>
-            <dd>In der App, höchstens alle 6 Stunden</dd>
-          </div>
-        </dl>
+        <div class="preview-value">0,8 <small>GB</small></div>
+        <div class="meter" aria-hidden="true"><span style="width:38%"></span></div>
+        <div class="meter-scale" aria-hidden="true"><span>0 GB</span><span>Schwelle 1 GB</span></div>
+        <div class="preview-event">
+          <span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <div><strong>„+1 GB“ gratis nachbuchen</strong><small>startet automatisch im Hintergrund</small></div>
+        </div>
       </div>
+    </div>
+  </section>
+
+  <section class="facts" aria-label="Auf einen Blick">
+    <div class="wrap factbar">
+      <div class="fact"><span class="fact-k">Android 8+</span><span class="fact-v">APK, kein Play Store</span></div>
+      <div class="fact"><span class="fact-k">0 €</span><span class="fact-v">kostenlos &amp; quelloffen</span></div>
+      <div class="fact"><span class="fact-k">+1 GB</span><span class="fact-v">nur das Gratis-Volumen</span></div>
+      <div class="fact"><span class="fact-k">Im Hintergrund</span><span class="fact-v">läuft auch ohne offene App</span></div>
     </div>
   </section>
 
@@ -102,86 +90,23 @@
     <div class="wrap split">
       <div>
         <h2 id="ablauf-title">So arbeitet die App</h2>
-        <p class="section-intro">Drei Schritte, die du sonst jedes Mal von Hand machst – die App übernimmt sie im Hintergrund.</p>
-        <a class="text-link" href="funktionen.html">Alle Funktionen im Detail</a>
+        <p class="section-intro">Drei Schritte, die sonst du jedes Mal von Hand machst.</p>
+        <a class="text-link" href="funktionen.html">Alle Funktionen</a>
       </div>
       <ol class="steps">
         <li>
           <strong>Restvolumen prüfen</strong>
-          <p>Die App liest dein Restvolumen direkt aus dem ALDI-TALK-Kundenportal.</p>
+          <p>Liest den Verbrauch direkt im ALDI-TALK-Kundenportal.</p>
         </li>
         <li>
-          <strong>Gratis-GB nachbuchen</strong>
-          <p>Unter 1 GB tippt sie im Portal das kostenlose „+1 GB“. Aufladen, Käufe, Optionen und Tarifwechsel sind hart gesperrt.</p>
+          <strong>Gratis-GB buchen</strong>
+          <p>Unter 1 GB tippt sie im Portal das kostenlose „+1 GB“.</p>
         </li>
         <li>
-          <strong>Bestätigung abwarten</strong>
-          <p>Verlangt ALDI einen Code, liest die App ihn aus der SMS-Benachrichtigung oder du tippst ihn selbst ein.</p>
+          <strong>Code bestätigen</strong>
+          <p>Liest den SMS-Code oder du tippst ihn selbst ein.</p>
         </li>
       </ol>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="funktionen-title">
-    <div class="wrap">
-      <h2 id="funktionen-title">Was sie mitbringt</h2>
-      <p class="section-intro">Gebaut für „Unendlich nachbuchen“: ALDI TALK gibt unbegrenzt oft 1 GB gratis – diese App holt es für dich.</p>
-      <div class="overview">
-        <div class="overview-item">
-          <h3>Automatik im Hintergrund</h3>
-          <p>Prüft regelmäßig und bucht nach, auch wenn die App geschlossen ist. Nach einem Neustart startet der Dienst ebenfalls.</p>
-        </div>
-        <div class="overview-item">
-          <h3>Anmeldung in eigenen Feldern</h3>
-          <p>Rufnummer und Passwort gibst du in der App ein. Sie werden nur an das offizielle Portal übermittelt und nie gespeichert.</p>
-        </div>
-        <div class="overview-item">
-          <h3>Nachbuchen per API-Knopf</h3>
-          <p>Wiederholt auf Knopfdruck genau einen zuvor beobachteten Gratis-Buchungsaufruf – mit Kosten-Muster-Sperre, Restprüfung und ohne automatische Wiederholung.</p>
-        </div>
-        <div class="overview-item">
-          <h3>Widget, Kachel und Verlauf</h3>
-          <p>Restvolumen auf dem Startbildschirm, in den Schnelleinstellungen und als Verlaufs-Kurve in der App.</p>
-        </div>
-        <div class="overview-item">
-          <h3>Netz-Anzeige ohne Dauerlast</h3>
-          <p>Datenverbrauch live im Blick. Download, Upload und Ping misst die App nur auf Knopfdruck („Messen“).</p>
-        </div>
-        <div class="overview-item">
-          <h3>Hilfe bei Android-Blockaden</h3>
-          <p>Falls Play Protect oder Hersteller-Einstellungen die Installation blockieren, führt die App direkt zur richtigen Einstellung.</p>
-        </div>
-      </div>
-      <a class="text-link" href="funktionen.html">Funktionen im Detail ansehen</a>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="update-title">
-    <div class="wrap split">
-      <div>
-        <h2 id="update-title">Update ohne Suchen</h2>
-        <p class="section-intro">Die App meldet sich selbst, wenn auf GitHub ein neues Release liegt: Sie lädt das APK, prüft Paketname und Version und übergibt es an Android. Einmalig „Aus dieser Quelle zulassen“ erlauben – danach genügt ein Tipp auf „Aktualisieren“.</p>
-        <a class="text-link" href="update.html">So läuft das Update</a>
-      </div>
-      <div class="note">
-        <p><strong>Geprüft wird höchstens alle 6 Stunden</strong> – und auf Knopfdruck in den Einstellungen unter „Nach Updates suchen“. Geladen wird nur das APK aus dem eigenen GitHub-Repository.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="install-title">
-    <div class="wrap install-band">
-      <div>
-        <h2 id="install-title">In drei Schritten startklar.</h2>
-        <p>Android 8 oder neuer, direkt als APK – kein Play Store, kein Konto bei uns.</p>
-      </div>
-      <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
-          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          APK herunterladen
-        </a>
-        <a class="btn btn-secondary" href="installieren.html">Anleitung</a>
-      </div>
     </div>
   </section>
 </main>
@@ -191,17 +116,10 @@
     <div class="footer-grid">
       <div class="footer-brand">
         <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 108 108" width="32" height="32">
-              <rect width="108" height="108" rx="24" fill="#202B78"/>
-              <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
-              <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-              <circle cx="54" cy="63" r="4" fill="#fff"/>
-            </svg>
-          </span>
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 108 108" width="32" height="32"><rect width="108" height="108" rx="24" fill="#202B78"/><path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/><path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="54" cy="63" r="4" fill="#fff"/></svg></span>
           <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
         </a>
-        <p>Inoffizielle App für ALDI-TALK-Kunden mit „Unendlich nachbuchen“. Sie steht in keiner Verbindung zu ALDI oder ALDI TALK.</p>
+        <p>Inoffizielle App für ALDI TALK. Keine Verbindung zu ALDI.</p>
       </div>
       <nav class="footer-col" aria-label="Seiten">
         <h2>Seiten</h2>
@@ -216,13 +134,13 @@
       <div class="footer-col">
         <h2>Projekt</h2>
         <ul>
-          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode auf GitHub</a></li>
-          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Alle Versionen</a></li>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a></li>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Versionen</a></li>
           <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/issues">Problem melden</a></li>
         </ul>
       </div>
     </div>
-    <p class="footer-legal">ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · Made with passion by Buddy</p>
+    <p class="footer-legal">ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · von Buddy</p>
   </div>
 </footer>
 

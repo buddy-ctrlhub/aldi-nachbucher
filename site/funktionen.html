@@ -5,27 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Funktionen – ALDI-Nachbucher</title>
-<meta name="description" content="Was ALDI-Nachbucher kann: automatisch das kostenlose +1 GB nachbuchen, Anmeldung in eigenen Feldern, Bestätigungscode, API-Knopf, Widget und Netz-Anzeige.">
+<meta name="description" content="Was ALDI-Nachbucher kann: Automatik im Hintergrund, Anmeldung ohne Speichern, SMS-Code, API-Knopf, Widget und Netz-Anzeige.">
 <link rel="canonical" href="https://aldi-nachbucher.surge.sh/funktionen.html">
 <meta name="theme-color" content="#202B78">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Funktionen – ALDI-Nachbucher">
+<meta property="og:description" content="Was ALDI-Nachbucher kann: Automatik im Hintergrund, Anmeldung ohne Speichern, SMS-Code, API-Knopf, Widget und Netz-Anzeige.">
+<meta property="og:url" content="https://aldi-nachbucher.surge.sh/funktionen.html">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23202B78'/%3E%3Cpath d='M31 63 A23 23 0 0 1 77 63' fill='none' stroke='%23EF7C1C' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M54 63 L65 47' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='54' cy='63' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script src="site.js" defer></script>
 </head>
 <body>
+
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 108 108" width="34" height="34">
-          <rect width="108" height="108" rx="24" fill="#202B78"/>
-          <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
-          <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="54" cy="63" r="4" fill="#fff"/>
-        </svg>
-      </span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 108 108" width="34" height="34"><rect width="108" height="108" rx="24" fill="#202B78"/><path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/><path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="54" cy="63" r="4" fill="#fff"/></svg></span>
       <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
     </a>
     <nav class="nav" aria-label="Hauptnavigation">
@@ -48,67 +48,52 @@
         <a href="index.html">Start</a> <span aria-hidden="true">/</span> <span aria-current="page">Funktionen</span>
       </nav>
       <h1>Funktionen</h1>
-      <p class="lede">Was die App im Alltag übernimmt – von der automatischen Buchung bis zur Anzeige auf dem Startbildschirm.</p>
+      <p class="lede">Alles, was die App automatisch macht – und was sie bewusst nicht anfasst.</p>
     </div>
   </div>
 
   <div class="page-body">
     <div class="wrap layout">
       <article class="prose">
-        <h2 id="automatik">Automatisch nachbuchen</h2>
-        <p>Die App liest dein Restvolumen direkt aus dem ALDI-TALK-Kundenportal. Sobald weniger als 1 GB übrig ist, tippt sie im Portal das kostenlose „+1 GB“ – ohne dass du die ALDI-TALK-App öffnen musst.</p>
-        <p>Dabei ist streng begrenzt, was passieren darf: <strong>Aufladen, kostenpflichtige Käufe, Optionen und Tarifwechsel sind gesperrt.</strong> Die Automatik kümmert sich ausschließlich um das kostenlose Nachbuchen.</p>
-        <p>Ein Hintergrunddienst prüft regelmäßig und läuft weiter, wenn die App geschlossen ist. Nach einem Neustart startet er wieder, sofern Android den Hintergrundstart zulässt; sonst beginnt die Überwachung beim nächsten Öffnen der App.</p>
-
-        <h2 id="anmeldung">Anmeldung und Bestätigungscode</h2>
-        <p>Rufnummer und Passwort gibst du in eigenen Feldern der App ein. Sie werden für die Anmeldung an das offizielle ALDI-TALK-Portal übermittelt und <strong>nie gespeichert</strong>.</p>
-        <p>Verlangt ALDI beim Nachbuchen einen Bestätigungscode, liest die App ihn aus der SMS-Benachrichtigung und trägt ihn ein. Ohne Benachrichtigungszugriff tippst du den Code einfach selbst in das Feld.</p>
-        <div class="note">
-          <p><strong>Inoffiziell:</strong> Die App steht in keiner Verbindung zu ALDI oder ALDI TALK. Sie nutzt nur das offizielle Kundenportal, in das du dich selbst anmeldest.</p>
+        <div class="features">
+          <div class="feature">
+            <h2>Automatik im Hintergrund</h2>
+            <p>Prüft regelmäßig und bucht nach, auch bei geschlossener App. Nach einem Neustart startet der Dienst wieder, wenn Android es zulässt.</p>
+          </div>
+          <div class="feature">
+            <h2>Anmeldung ohne Speichern</h2>
+            <p>Rufnummer und Passwort gibst du in eigenen Feldern ein. Sie gehen nur ans ALDI-Portal und werden nie gespeichert.</p>
+          </div>
+          <div class="feature">
+            <h2>Code aus der SMS</h2>
+            <p>Liest den Bestätigungscode aus der Benachrichtigung – oder du tippst ihn selbst ein.</p>
+          </div>
+          <div class="feature">
+            <h2>API-Knopf</h2>
+            <p>Wiederholt genau einen zuvor beobachteten Gratis-Aufruf – mit Kosten-Sperre, Restprüfung und ohne automatische Wiederholung.</p>
+          </div>
+          <div class="feature">
+            <h2>Widget, Kachel, Verlauf</h2>
+            <p>Restvolumen auf dem Startbildschirm, in den Schnelleinstellungen und als Kurve in der App.</p>
+          </div>
+          <div class="feature">
+            <h2>Netz-Anzeige</h2>
+            <p>Verbrauch live im Blick. Tempo und Ping misst die App nur auf Knopfdruck.</p>
+          </div>
         </div>
-
-        <h2 id="api">Nachbuchen per API-Knopf</h2>
-        <p>Auf Knopfdruck wiederholt die App genau einen Buchungsaufruf, den sie zuvor beim kostenlosen Klick auf „+1 GB“ beobachtet hat. Mehrere Sicherungen verhindern, dass daraus etwas anderes wird:</p>
-        <ul>
-          <li>nur ALDI-HTTPS-Adressen und nur POST-Anfragen,</li>
-          <li>kein Kosten-Muster im Aufruf,</li>
-          <li>Restprüfung vorher und danach,</li>
-          <li>keine automatische Wiederholung.</li>
-        </ul>
-        <p>Der API-Weg bleibt damit eine bewusste Einzelaktion und ersetzt nicht die Automatik.</p>
-
-        <h2 id="netz">Netz-Anzeige</h2>
-        <p>Der aktuelle Datenverbrauch ist live sichtbar. Download, Upload und Ping misst die App nur auf Knopfdruck („Messen“) – so nimmt sie beim Surfen weder Netz noch Daten weg.</p>
-
-        <h2 id="widget">Widget, Kachel und Verlauf</h2>
-        <p>Zeigt dein Restvolumen direkt auf dem Startbildschirm und als Kachel in den Schnelleinstellungen. In der App siehst du den Verlauf als Kurve über die Zeit.</p>
-
-        <h2 id="hilfe">Hilfe bei Android-Blockaden</h2>
-        <p>Manche Geräte (etwa Xiaomi mit HyperOS) oder Play Protect blockieren Apps aus dem Browser. Die App zeigt dafür eine kurze Anleitung und springt auf Wunsch direkt in die App-Info, damit du die passende Einstellung findest.</p>
-        <p><a href="installieren.html#blockiert">Mehr zur Installation und zu Blockaden</a></p>
+        <div class="callout"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg><p><strong>Hart gesperrt:</strong> Aufladen, Käufe, Optionen und Tarifwechsel. Die App bucht ausschließlich das kostenlose „+1 GB“.</p></div>
+        <nav class="pager" aria-label="Nächste Seite"><a href="update.html">Weiter: Update</a></nav>
       </article>
-
       <aside class="aside">
         <div class="download-box">
           <h2>APK herunterladen</h2>
-          <p class="meta">Android 8+ · <span data-release>Version wird geladen …</span></p>
+          <p class="meta">Android 8+<br><span data-release>Version wird geladen …</span></p>
           <a class="btn btn-primary" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             APK herunterladen
           </a>
           <p class="alt"><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Alle Versionen</a> · <a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a></p>
         </div>
-        <nav class="toc" aria-label="Auf dieser Seite">
-          <h2>Auf dieser Seite</h2>
-          <ul>
-            <li><a href="#automatik">Automatisch nachbuchen</a></li>
-            <li><a href="#anmeldung">Anmeldung und Code</a></li>
-            <li><a href="#api">Nachbuchen per API</a></li>
-            <li><a href="#netz">Netz-Anzeige</a></li>
-            <li><a href="#widget">Widget und Verlauf</a></li>
-            <li><a href="#hilfe">Hilfe bei Blockaden</a></li>
-          </ul>
-        </nav>
       </aside>
     </div>
   </div>
@@ -119,17 +104,10 @@
     <div class="footer-grid">
       <div class="footer-brand">
         <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 108 108" width="32" height="32">
-              <rect width="108" height="108" rx="24" fill="#202B78"/>
-              <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
-              <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-              <circle cx="54" cy="63" r="4" fill="#fff"/>
-            </svg>
-          </span>
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 108 108" width="32" height="32"><rect width="108" height="108" rx="24" fill="#202B78"/><path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/><path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="54" cy="63" r="4" fill="#fff"/></svg></span>
           <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
         </a>
-        <p>Inoffizielle App für ALDI-TALK-Kunden mit „Unendlich nachbuchen“. Sie steht in keiner Verbindung zu ALDI oder ALDI TALK.</p>
+        <p>Inoffizielle App für ALDI TALK. Keine Verbindung zu ALDI.</p>
       </div>
       <nav class="footer-col" aria-label="Seiten">
         <h2>Seiten</h2>
@@ -144,13 +122,13 @@
       <div class="footer-col">
         <h2>Projekt</h2>
         <ul>
-          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode auf GitHub</a></li>
-          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Alle Versionen</a></li>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a></li>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Versionen</a></li>
           <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/issues">Problem melden</a></li>
         </ul>
       </div>
     </div>
-    <p class="footer-legal">ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · Made with passion by Buddy</p>
+    <p class="footer-legal">ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · von Buddy</p>
   </div>
 </footer>
 </body>
