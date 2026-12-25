@@ -14,11 +14,12 @@ Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – a
 
 - **Restvolumen** live aus dem ALDI-TALK-Kundenportal (Text und API)
 - **Automatisches Nachbuchen** des kostenlosen +1 GB unter 1 GB – Aufladen, Käufe, Optionen und Tarifwechsel sind hart gesperrt
+- **Per API nachbuchen**: wiederholt auf Knopfdruck genau einen zuvor nach dem Gratis-Klick beobachteten Buchungsaufruf (nur ALDI-HTTPS, nur POST, kein Kosten-Muster, Restprüfung vorher und danach, keine automatische Wiederholung)
 - **Bestätigungscode (OTP)**: liest sie bei Bedarf aus der SMS-Benachrichtigung und trägt ihn ein
 - **Anmeldung über eigene Felder**: Rufnummer und Passwort werden unsichtbar in das Portal gespiegelt – das Passwort wird nie gespeichert
 - **Widget und Schnell-Einstellungs-Kachel**: Restvolumen auf dem Startbildschirm und im Vorhang
 - **Verlaufs-Kurve**: Restvolumen über die Zeit
-- **Netz-Anzeige**: Download, Upload, Ping und Datenverbrauch
+- **Netz-Anzeige**: Datenverbrauch live; Download, Upload und Ping nur auf Knopfdruck („Messen“), damit die App beim Surfen kein Netz und keine Daten wegnimmt
 - **Hintergrunddienst** mit Autostart nach einem Neustart
 - **Hilfe bei Android-Blockaden**: Anleitung mit Direktsprung in die App-Info (Xiaomi, HyperOS, Play Protect)
 
@@ -26,8 +27,8 @@ Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – a
 
 | Baustein | Aufgabe |
 | --- | --- |
-| `MainActivity` | Oberfläche: Restvolumen, Netzwerte, Anmeldefelder, Schalter |
-| `MonitorService` | Vordergrunddienst: unsichtbare WebView auf dem Kundenportal, prüft alle 2–15 Minuten (bei ausgeschaltetem Bildschirm seltener) und bucht bei Bedarf |
+| `MainActivity` | Ruhiger Hauptbildschirm (Restvolumen, Netzwerte, ein Knopf); Einstellungen als eigenes Blatt für Konto, Automatik, Berechtigungen, API-Mitschnitt und Protokoll |
+| `MonitorService` | Vordergrunddienst: prüft das Restvolumen leicht per API (alle 2–30 Minuten), lädt die Portalseite nur zum Nachbuchen und entlädt sie danach wieder |
 
 Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder werden mit echten Input-Events gefüllt, Knöpfe mit einer vollen Pointer-Event-Kette gedrückt – so, wie ein Finger es täte. Der Bestätigungscode kommt aus der SMS-Benachrichtigung.
 

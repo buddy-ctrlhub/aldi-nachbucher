@@ -17,8 +17,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -54,6 +56,9 @@ public class MonitorService extends Service {
     // Einmal-Klick über die Schwelle (nur fürs API-Mitschneiden), nie auf etwas Bezahltes.
     private boolean forceClick;
     private long clickAt;
+    private volatile boolean alive = true;
+    private volatile boolean apiBusy;
+    private volatile boolean booking;
     private org.json.JSONObject apiCalls;
     private org.json.JSONArray apiTimeline;
     private static final int API_LOG_MAX = 120;
@@ -250,8 +255,40 @@ public class MonitorService extends Service {
                         }
                         apiCalls.put(key, e);
                         changed = true;
-                        if (!resp && (!b.isEmpty() || !"GET".equals(m))) {
-                            logPrefs.edit().putString("captured", o.toString()).apply();
+                        boolean isGet = "GET".equals(m);
+                        if (!resp) {
+                            if (isGet && ApiBooking.isRestUrl(u)) {
+                                // Leichten Volumen-Endpunkt merken (caseApi bevorzugt).
+                                String prev = logPrefs.getString("capturedRest", null);
+                                boolean prevCase = prev != null && prev.contains("/caseApi");
+                                if (callPath.contains("caseApi") ? !prevCase : prev == null) {
+                                    logPrefs.edit().putString("capturedRest", o.toString())
+                                            .putString("captured", o.toString()).apply();
+                                }
+                            } else if (!isGet && !"FORM".equals(m)
+                                    && "nach-klick".equals(c)
+                                    && ApiBooking.replayBlockReason(m, u, b) == null) {
+                                // Echter Gratis-Buchungsaufruf direkt nach dem +1-GB-Klick.
+                                org.json.JSONObject bk = new org.json.JSONObject(o.toString());
+                                bk.put("at", System.currentTimeMillis());
+                                logPrefs.edit().putString("capturedBook", bk.toString()).apply();
+                                log("Buchungsaufruf erfasst: " + m + " " + shortUrl(u));
+                            }
+                        } else {
+                            // Antwort zum gemerkten Buchungsaufruf nachtragen (Status/Text).
+                            String cb = logPrefs.getString("capturedBook", null);
+                            if (cb != null) {
+                                try {
+                                    org.json.JSONObject bk = new org.json.JSONObject(cb);
+                                    if (m.equals(bk.optString("m"))
+                                            && callPath.equals(pathOf(bk.optString("u")))) {
+                                        bk.put("s", o.optInt("s", 0));
+                                        if (!b.isEmpty()) bk.put("rs", b);
+                                        logPrefs.edit().putString("capturedBook", bk.toString()).apply();
+                                    }
+                                } catch (Exception ignored) {
+                                }
+                            }
                         }
                         timelineAdd((resp ? "RESP " : "") + m, callHost + callPath, c, b);
                         if (isNew) log("API neu: " + key + " [" + c + "]");
@@ -322,6 +359,7 @@ public class MonitorService extends Service {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (url == null || url.startsWith("about:blank")) return;
                 loadStartedAt = 0;
                 needsLogin = url.contains("signin") || url.contains("login");
                 log(needsLogin ? "Nicht angemeldet – bitte in der App anmelden" : "Seite geladen");
@@ -342,23 +380,40 @@ public class MonitorService extends Service {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
+            // Während einer API-Buchung und deren Restprüfung nicht dazwischenfunken.
+            if (booking) {
+                handler.postDelayed(this, 10000L);
+                return;
+            }
             // Läuft noch ein Ladevorgang (oder hängt er), nicht überholen.
             if (loadStartedAt > 0 && System.currentTimeMillis() - loadStartedAt < 3 * 60 * 1000L) {
                 handler.postDelayed(this, 60 * 1000L);
                 return;
             }
-            loadStartedAt = System.currentTimeMillis();
-            // Die Portal-Daten kommen erst nach dem Seitenaufbau.
-            web.loadUrl(PORTAL);
-            handler.postDelayed(this, nextDelay());
+            // Manueller Knopf: volle Portalseite laden und den Gratis-Knopf drücken.
+            if (forceClick) {
+                loadPortal();
+                return;
+            }
+            // Sonst zuerst den winzigen API-Abruf versuchen; die schwere Seite
+            // wird erst geladen, wenn es unter 1 GB geht oder die API scheitert.
+            checkViaApi();
         }
     };
 
-    // Klug statt stumpf: nahe der 1-GB-Schwelle öfter prüfen, sonst selten -
-    // und bei ausgeschaltetem Bildschirm immer selten (Akku).
-    private long nextDelay() {
-        boolean interactive = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
-        if (!interactive) return INTERVAL_MS;
+    private void scheduleTick(long delay) {
+        handler.removeCallbacks(tick);
+        handler.postDelayed(tick, delay);
+    }
+
+    private void loadPortal() {
+        loadStartedAt = System.currentTimeMillis();
+        web.loadUrl(PORTAL);
+        scheduleTick(portalDelay());
+    }
+
+    // Portalseite so selten wie möglich laden (sie kostet Daten und CPU).
+    private long portalDelay() {
         if (logPrefs.getBoolean("fastCheck", false)) return 5 * 60 * 1000L;
         try {
             String r = logPrefs.getString("rest", null);
@@ -368,16 +423,331 @@ public class MonitorService extends Service {
         return INTERVAL_MS;
     }
 
+    // Leichte API-Prüfung: winziges JSON statt kompletter Portalseite.
+    private long apiDelay(double rest) {
+        if (logPrefs.getBoolean("fastCheck", false)) return 5 * 60 * 1000L;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        boolean interactive = pm != null && pm.isInteractive();
+        if (rest < 1.2) return 2 * 60 * 1000L;
+        if (rest < 2.0) return interactive ? 5 * 60 * 1000L : 10 * 60 * 1000L;
+        return interactive ? 15 * 60 * 1000L : 30 * 60 * 1000L;
+    }
+
+    private void checkViaApi() {
+        if (!logPrefs.getBoolean("apiRest", true) || capturedApiUrl() == null) {
+            loadPortal();
+            return;
+        }
+        fetchRestViaApi(rest -> {
+            if (rest == null) {
+                loadPortal();
+                return;
+            }
+            double v;
+            try {
+                v = Double.parseDouble(rest);
+            } catch (Exception e) {
+                loadPortal();
+                return;
+            }
+            logPrefs.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+            saveRest(rest);
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                    .notify(NOTIF_ID, notification("Rest: " + rest.replace('.', ',') + " GB"));
+            if (v < 1.0) {
+                if (clickAt > 0 && System.currentTimeMillis() - clickAt < 2 * 60 * 1000L) {
+                    // Direkt nach dem Klick erst der Buchung Zeit geben - nicht
+                    // die Portalseite neu laden und ein zweites Mal klicken.
+                    log(String.format(java.util.Locale.GERMANY,
+                            "Rest per API: %.2f GB – Buchung wird noch verarbeitet", v));
+                    scheduleTick(30 * 1000L);
+                } else {
+                    log(String.format(java.util.Locale.GERMANY,
+                            "Rest per API: %.2f GB – Portal wird zum Nachbuchen geladen", v));
+                    loadPortal();
+                }
+            } else {
+                log(String.format(java.util.Locale.GERMANY,
+                        "Rest per API: %.2f GB – noch genug übrig", v));
+                scheduleTick(apiDelay(v));
+                if (clickAt > 0 && System.currentTimeMillis() - clickAt < 5 * 60 * 1000L) {
+                    // Buchung ist offenbar durch: schwere Portalseite wieder entladen.
+                    handler.postDelayed(() -> {
+                        if (alive) stopPortalPage();
+                    }, 5000L);
+                }
+            }
+        });
+    }
+
+    private interface RestCb {
+        void onRest(String rest);
+    }
+
+    // Nur ALDI über HTTPS als Ziel - eine manipulierte Logzeile darf die
+    // Portal-Cookies nie an einen fremden Host schicken.
+    private String capturedApiUrl() {
+        // Eigener Schlüssel nur für den GET-Volumenabruf - ein POST (Buchung)
+        // überschreibt ihn nie, sonst würde die leichte Prüfung ausfallen.
+        for (String key : new String[]{"capturedRest", "captured"}) {
+            String cap = logPrefs.getString(key, null);
+            if (cap == null) continue;
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(cap);
+                String u = o.optString("u", "");
+                if ("GET".equals(o.optString("m", "GET")) && ApiBooking.isRestUrl(u)) return u;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private void fetchRestViaApi(final RestCb done) {
+        String u = capturedApiUrl();
+        if (u == null || apiBusy) {
+            done.onRest(null);
+            return;
+        }
+        apiBusy = true;
+        io.execute(() -> {
+            String rest = null;
+            int status = 0;
+            HttpURLConnection c = null;
+            try {
+                String cookie = CookieManager.getInstance().getCookie(u);
+                c = (HttpURLConnection) new URL(u).openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(15000);
+                c.setRequestProperty("Accept", "application/json");
+                if (cookie != null) c.setRequestProperty("Cookie", cookie);
+                status = c.getResponseCode();
+                if (status >= 200 && status < 300) {
+                    StringBuilder sb = new StringBuilder();
+                    try (InputStream in = c.getInputStream()) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8"));
+                    }
+                    rest = RestParser.parseJsonRest(sb.toString());
+                }
+            } catch (Exception e) {
+                // null -> schwere Portalseite als Rückfall
+            } finally {
+                if (c != null) c.disconnect();
+                apiBusy = false;
+            }
+            final String r = rest;
+            final int code = status;
+            handler.post(() -> {
+                if (!alive) return;
+                if (r == null) log("API-Prüfung ohne Volumen" + (code > 0 ? " (HTTP " + code + ")" : ""));
+                done.onRest(r);
+            });
+        });
+    }
+
+    // API-Nachbuchen: wiederholt EINEN zuvor nach dem Gratis-Klick beobachteten
+    // Aufruf. Schutz: nur ALDI-HTTPS, nur POST/PUT/PATCH, kein Kosten-Muster,
+    // vorher Rest lesen, danach Rest erneut prüfen - keine automatische Wiederholung.
+    private void apiBookNow() {
+        if (booking) {
+            log("API-Buchung läuft noch");
+            return;
+        }
+        String cb = logPrefs.getString("capturedBook", null);
+        if (cb == null) {
+            log("API-Buchung: noch kein Gratis-Buchungsaufruf erfasst – erst „Jetzt nachbuchen“");
+            return;
+        }
+        final String m, u, b;
+        final org.json.JSONObject h;
+        final int seenStatus;
+        try {
+            org.json.JSONObject bk = new org.json.JSONObject(cb);
+            m = bk.optString("m", "");
+            u = bk.optString("u", "");
+            b = bk.optString("b", "");
+            org.json.JSONObject hh = bk.optJSONObject("h");
+            h = hh == null ? new org.json.JSONObject() : hh;
+            seenStatus = bk.optInt("s", 0);
+        } catch (Exception e) {
+            log("API-Buchung: gespeicherter Aufruf unlesbar");
+            return;
+        }
+        String reason = ApiBooking.replayBlockReason(m, u, b);
+        if (reason != null) {
+            log("API-Buchung gesperrt: " + reason);
+            return;
+        }
+        if (!ApiBooking.responseAcceptable(seenStatus)) {
+            log("API-Buchung gesperrt: beobachtete Antwort war HTTP " + seenStatus);
+            return;
+        }
+        booking = true;
+        log("API-Buchung: prüfe zuerst den Rest …");
+        fetchRestViaApi(before -> {
+            if (before == null) {
+                booking = false;
+                log("API-Buchung abgebrochen: Rest per API nicht lesbar");
+                return;
+            }
+            double bv;
+            try {
+                bv = Double.parseDouble(before);
+            } catch (Exception e) {
+                booking = false;
+                log("API-Buchung abgebrochen: Rest unlesbar");
+                return;
+            }
+            log(String.format(java.util.Locale.GERMANY,
+                    "API-Buchung: Rest %.2f GB – wiederhole %s %s", bv, m, pathOf(u)));
+            timelineAdd("API-BUCH", pathOf(u), "api", b);
+            final double start = bv;
+            io.execute(() -> replayBooking(m, u, b, h, start));
+        });
+    }
+
+    private void replayBooking(String m, String u, String body, org.json.JSONObject h,
+                               double before) {
+        int status = 0;
+        String resp = "";
+        String location = "";
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(u).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setRequestMethod(m);
+            c.setDoOutput(true);
+            String ct = null;
+            java.util.Iterator<String> keys = h.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                if (ApiBooking.skipHeader(k)) continue;
+                String v = h.optString(k, "");
+                if (k.equalsIgnoreCase("Content-Type")) ct = v;
+                c.setRequestProperty(k, v);
+            }
+            if (ct == null || ct.isEmpty()) c.setRequestProperty("Content-Type", "application/json");
+            String cookie = CookieManager.getInstance().getCookie(u);
+            if (cookie != null) c.setRequestProperty("Cookie", cookie);
+            byte[] out = body.getBytes(StandardCharsets.UTF_8);
+            c.setFixedLengthStreamingMode(out.length);
+            try (OutputStream os = c.getOutputStream()) {
+                os.write(out);
+            }
+            status = c.getResponseCode();
+            location = c.getHeaderField("Location");
+            if (location == null) location = "";
+            try {
+                java.util.List<String> sc = c.getHeaderFields().get("Set-Cookie");
+                if (sc != null) {
+                    for (String one : sc) CookieManager.getInstance().setCookie(u, one);
+                    CookieManager.getInstance().flush();
+                }
+            } catch (Exception ignored) {
+            }
+            InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in != null) {
+                try (InputStream is = in) {
+                    byte[] buf = new byte[8192];
+                    StringBuilder sb = new StringBuilder();
+                    int n;
+                    while ((n = is.read(buf)) > 0 && sb.length() < 8192) {
+                        sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                    }
+                    resp = sb.toString();
+                }
+            }
+        } catch (Exception e) {
+            resp = "Fehler: " + e;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        final int code = status;
+        final String r = resp;
+        final String loc = location;
+        handler.post(() -> onBookingReplay(code, r, loc, before));
+    }
+
+    private void onBookingReplay(int status, String resp, String location, double before) {
+        if (!alive) return;
+        if (status < 200 || status >= 400) {
+            String shortResp = resp == null ? "" : resp.replaceAll("\\s+", " ");
+            if (shortResp.length() > 160) shortResp = shortResp.substring(0, 160) + "…";
+            log("API-Buchung fehlgeschlagen: HTTP " + status
+                    + (shortResp.isEmpty() ? "" : " " + shortResp));
+            booking = false;
+            return;
+        }
+        log("API-Buchung beantwortet: HTTP " + status
+                + (location.isEmpty() ? "" : " → " + location));
+        handler.postDelayed(() -> verifyBooking(before, 1), 8000L);
+    }
+
+    private void verifyBooking(double before, int attempt) {
+        if (!alive) return;
+        fetchRestViaApi(after -> {
+            if (!alive) return;
+            double av = -1;
+            if (after != null) {
+                try {
+                    av = Double.parseDouble(after);
+                } catch (Exception ignored) {
+                }
+            }
+            if (av >= 0 && ApiBooking.restIncreased(before, av)) {
+                logPrefs.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+                saveRest(after);
+                ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                        .notify(NOTIF_ID, notification("Rest: " + after.replace('.', ',') + " GB"));
+                log(String.format(java.util.Locale.GERMANY,
+                        "API-Buchung erfolgreich: %.2f → %.2f GB", before, av));
+                timelineAdd("API-ERFOLG", "", "api", after);
+                booking = false;
+                scheduleTick(apiDelay(av));
+                stopPortalPage();
+            } else if (attempt < 3) {
+                log("API-Buchung: Rest noch "
+                        + (after == null ? "?" : after.replace('.', ','))
+                        + " GB – warte auf Gutschrift (" + attempt + "/3)");
+                handler.postDelayed(() -> verifyBooking(before, attempt + 1), 8000L);
+            } else {
+                log("API-Buchung: keine Erhöhung bestätigt (Rest "
+                        + (after == null ? "?" : after.replace('.', ','))
+                        + " GB) – bitte Log teilen");
+                booking = false;
+                scheduleTick(apiDelay(av >= 0 ? av : before));
+            }
+        });
+    }
+
+    // Nach der Prüfung die schwere Portalseite entladen, damit im Hintergrund
+    // keine Skripte, Karussells oder Animationen weiterlaufen (Akku/CPU).
+    private void stopPortalPage() {
+        if (web == null) return;
+        try {
+            web.stopLoading();
+            web.loadUrl("about:blank");
+            CookieManager.getInstance().flush();
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIF_ID, notification(logPrefs.getString("last", "Startet …")));
-        if (intent != null && "check_now".equals(intent.getAction())) {
-            // Sofort prüfen statt auf den nächsten Tick zu warten.
+        if (intent != null && "api_book".equals(intent.getAction())) {
             handler.removeCallbacks(tick);
-            handler.post(tick);
+            handler.post(this::apiBookNow);
+        } else if (intent != null && "check_now".equals(intent.getAction())) {
             // Einmal auch über der Schwelle nach dem Gratis-Knopf schauen,
             // damit wir den Buchungs-API-Aufruf mitschneiden können.
             forceClick = true;
+            // Sofort prüfen statt auf den nächsten Tick zu warten.
+            handler.removeCallbacks(tick);
+            handler.post(tick);
         } else {
             handler.removeCallbacks(tick);
             handler.postDelayed(tick, 20000);
@@ -443,9 +813,24 @@ public class MonitorService extends Service {
                         clickAt = System.currentTimeMillis();
                         timelineAdd("KLICK", "", "nach-klick", "");
                         log("Kostenloses Nachbuchen wurde geklickt (" + rest + " GB übrig)");
+                        // Der Klick löst den Buchungsaufruf sofort aus: schnell und
+                        // mehrfach einsammeln, auch wenn die Seite danach wechselt.
+                        for (int k = 1; k <= 8; k++) {
+                            handler.postDelayed(this::collectCaptured, k * 800L);
+                        }
+                        handler.postDelayed(this::checkViaApi, 20_000L);
+                        handler.postDelayed(() -> {
+                            if (!alive) return;
+                            long now = System.currentTimeMillis();
+                            if (otpSince > 0 && now - otpSince < 10 * 60 * 1000L) return;
+                            stopPortalPage();
+                        }, 55_000L);
+                    } else {
+                        if (value < 1.0) log("Unter 1 GB – Nachbuchen-Knopf noch nicht gefunden, neuer Versuch");
+                        else log(String.format(java.util.Locale.GERMANY, "Rest: %.2f GB – noch genug übrig", value));
+                        // Fertig geprüft: schwere Portalseite wieder entladen.
+                        stopPortalPage();
                     }
-                    else if (value < 1.0) log("Unter 1 GB – Nachbuchen-Knopf noch nicht gefunden, neuer Versuch");
-                    else log(String.format(java.util.Locale.GERMANY, "Rest: %.2f GB – noch genug übrig", value));
                 } else if (!needsLogin) {
                     if (checkTries++ < 10) {
                         // Seite evtl. noch am Rendern: gleiche Seite gleich nochmal prüfen.
@@ -655,6 +1040,7 @@ public class MonitorService extends Service {
 
     @Override
     public void onDestroy() {
+        alive = false;
         handler.removeCallbacksAndMessages(null);
         io.shutdownNow();
         if (web != null) {

@@ -100,7 +100,15 @@ final class PortalScripts {
             "(function(){try{"
             + "if(window.__rec)return 'schon';window.__rec=[];"
             + "function abs(u){try{return new URL(u,location.href).href;}catch(e){return u||'';}}"
-            + "function rec(o){try{if(window.__rec.length<60){o.t=Date.now();window.__rec.push(o);}}catch(e){}}"
+            // Zusätzlich in sessionStorage spiegeln: überlebt eine Navigation nach dem Klick,
+            // damit der Buchungsaufruf nicht mit dem alten Dokument verloren geht.
+            + "function rec(o){try{o.t=Date.now();if(window.__rec.length<60)window.__rec.push(o);"
+            + "try{var s=sessionStorage.getItem('__buddyRec');var a=s?JSON.parse(s):[];a.push(o);if(a.length>80)a.shift();sessionStorage.setItem('__buddyRec',JSON.stringify(a));}catch(e){}"
+            + "}catch(e){}}"
+            + "function bodyStr(b){try{if(b==null)return '';if(typeof b==='string')return b;"
+            + "if(typeof URLSearchParams!=='undefined'&&b instanceof URLSearchParams)return b.toString();"
+            + "if(typeof FormData!=='undefined'&&b instanceof FormData){var p=[];b.forEach(function(v,k){p.push(k+'='+v);});return p.join('&');}"
+            + "}catch(e){}return '';}"
             + "function hdrs(h){var out={};try{if(!h)return out;"
             + "if(h instanceof Array||(h.length&&typeof h[0]==='object')){for(var i=0;i<h.length;i++){out[h[i][0]]=h[i][1];}}"
             + "else if(typeof h.forEach==='function'){h.forEach(function(v,k){out[k]=v;});}"
@@ -109,7 +117,7 @@ final class PortalScripts {
             + "var a=arguments[0],init=arguments[1]||{};"
             + "var u=abs((typeof a==='string')?a:(a&&a.url)||'');"
             + "var m=(init.method||'GET').toUpperCase();"
-            + "var b=typeof init.body==='string'?init.body:'';"
+            + "var b=bodyStr(init.body);"
             + "rec({k:'req',m:m,u:u,b:b.slice(0,4000),h:hdrs(init.headers)});"
             + "var p=of.apply(this,arguments);"
             + "try{p.then(function(r){try{r.clone().text().then(function(t){rec({k:'resp',m:m,u:u,s:r.status,b:(t||'').slice(0,600)});});}catch(e){}});}catch(e){}"
@@ -118,7 +126,7 @@ final class PortalScripts {
             + "X.open=function(m,u){this.__m=m;this.__u=u;this.__h={};return oo.apply(this,arguments);};"
             + "X.setRequestHeader=function(k,v){try{this.__h[k]=v;}catch(e){}return osh.apply(this,arguments);};"
             + "X.send=function(b){try{var x=this;"
-            + "rec({k:'req',m:(x.__m||'GET').toUpperCase(),u:abs(x.__u),b:(typeof b==='string'?b:'').slice(0,4000),h:x.__h||{}});"
+            + "rec({k:'req',m:(x.__m||'GET').toUpperCase(),u:abs(x.__u),b:bodyStr(b).slice(0,4000),h:x.__h||{}});"
             + "x.addEventListener('load',function(){try{rec({k:'resp',m:(x.__m||'GET').toUpperCase(),u:abs(x.__u),s:x.status,b:(x.responseText||'').slice(0,600)});}catch(e){}});"
             + "}catch(e){}return os.apply(this,arguments);};"
             + "var fs=HTMLFormElement.prototype.submit;"
@@ -128,9 +136,9 @@ final class PortalScripts {
 
     /** Holt die mitgeschriebenen Aufrufe (nur ALDI-Domäne) und leert den Puffer. */
     static final String COLLECT =
-            "(function(){try{if(!window.__rec)return '[]';"
-            + "var r=window.__rec;window.__rec=[];"
-            + "return JSON.stringify(r.filter(function(x){return /^https?:\\/\\/[^\\/]*alditalk/i.test(x.u||'');}));"
+            "(function(){try{var a=window.__rec||[];window.__rec=[];"
+            + "try{var s=sessionStorage.getItem('__buddyRec');if(s){var b=JSON.parse(s);if(b&&b.length)a=a.concat(b);sessionStorage.removeItem('__buddyRec');}}catch(e){}"
+            + "return JSON.stringify(a.filter(function(x){return /^https?:\\/\\/[^\\/]*alditalk/i.test(x.u||'');}));"
             + "}catch(e){return '[]';}})()";
 
     /**
