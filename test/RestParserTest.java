@@ -21,6 +21,21 @@ public class RestParserTest {
         eq("Noch-Zeile MB", "0.488", RestParser.parseRest("Noch 500 MB von 50 GB"));
         eq("nur andere Zähler", null, RestParser.parseRest("25,2 GB von 25,2 GB"));
         eq("leer", null, RestParser.parseRest(""));
+        // Zwei Karten im DOM: Inland (MB) und Roaming EU (GB) - Inland zählt.
+        eq("Inland MB vor Roaming GB", "0.842", RestParser.parseRest(
+                "Tarif M Noch 862 MB von 50 GB Inland Noch 25,2 GB von 25,2 GB Roaming EU"));
+        eq("Roaming GB vor Inland MB", "0.842", RestParser.parseRest(
+                "Tarif M Noch 25,2 GB von 25,2 GB Roaming EU Noch 862 MB von 50 GB Inland"));
+        eq("Inland GB vor Roaming GB", "0.4", RestParser.parseRest(
+                "Noch 0,4 GB von 50 GB Inland Noch 25,2 GB von 25,2 GB Roaming EU"));
+        eq("nur Roaming-Karte", null, RestParser.parseRest(
+                "Tarif M Noch 25,2 GB von 25,2 GB Roaming EU"));
+
+        // Anzeige-/Speicherformat
+        eq("normalisieren JS-Zahl", "0.842", RestParser.normalizeRest("0.841796875"));
+        eq("normalisieren lässt 25.2", "25.2", RestParser.normalizeRest("25.2"));
+        eq("normalisieren klein", "0.00049", RestParser.normalizeRest("0.00048828125"));
+        eq("normalisieren kaputt", null, RestParser.normalizeRest("abc"));
 
         // API-JSON
         eq("remaining in GB", "5.00", RestParser.parseJsonRest("{\"data\":{\"remainingVolume\":5}}"));

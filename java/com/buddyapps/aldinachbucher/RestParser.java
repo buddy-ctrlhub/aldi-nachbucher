@@ -20,10 +20,12 @@ import java.util.regex.Pattern;
 public final class RestParser {
 
     // Einmal kompiliert statt bei jedem Aufruf.
-    private static final Pattern GB_TEXT =
-            Pattern.compile("Noch\\s*([\\d.,]+)\\s*GB", Pattern.CASE_INSENSITIVE);
-    private static final Pattern MB_TEXT =
-            Pattern.compile("Noch\\s*([\\d.,]+)\\s*MB", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REST =
+            Pattern.compile("Noch\\s*([\\d.,]+)\\s*(GB|MB)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INLAND =
+            Pattern.compile("\\bInland\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ROAMING =
+            Pattern.compile("\\b(?:Roaming|EU|Ausland)\\b", Pattern.CASE_INSENSITIVE);
 
     // Tief verschachteltes JSON darf keinen StackOverflow auslösen.
     private static final int MAX_DEPTH = 32;
@@ -32,23 +34,45 @@ public final class RestParser {
     }
 
     /**
-     * Liest "Noch X GB" bzw. "Noch X MB" aus dem Seitentext.
-     * Bewusst KEIN generischer GB/MB-Fallback - sonst gewinnt eine fremde
-     * Zahl von einem anderen Zähler (z. B. "25,2 GB von 25,2 GB").
+     * Liest das Inland-Restvolumen aus dem Seitentext.
+     * Auf der Portal-Seite stehen oft zwei Karten: "Noch 862 MB ... Inland" und
+     * "Noch 25,2 GB ... Roaming EU". Genommen wird die Zahl, die näher an
+     * "Inland" als an "Roaming/EU/Ausland" steht - nicht einfach die erste oder
+     * die in GB. Ohne klare Zuordnung lieber null als die falsche Zahl.
      */
     public static String parseRest(String txt) {
         if (txt == null) return null;
-        Matcher m = GB_TEXT.matcher(txt);
-        if (m.find()) return germanNumber(m.group(1));
-        m = MB_TEXT.matcher(txt);
-        if (m.find()) {
-            Double mb = parseGerman(m.group(1));
-            if (mb == null) return null;
-            double gb = mb / 1024;
-            // 0,5 MB darf nicht zu "0.000 GB" gerundet werden.
-            return String.format(Locale.US, gb < 0.01 ? "%.5f" : "%.3f", gb);
+        String inland = null;
+        Map<String, String> candidates = new LinkedHashMap<>();
+        Matcher m = REST.matcher(txt);
+        while (m.find()) {
+            String formatted;
+            if ("GB".equalsIgnoreCase(m.group(2))) {
+                formatted = germanNumber(m.group(1));
+            } else {
+                Double mb = parseGerman(m.group(1));
+                if (mb == null) continue;
+                double gb = mb / 1024;
+                // 0,5 MB darf nicht zu "0.000 GB" gerundet werden.
+                formatted = String.format(Locale.US, gb < 0.01 ? "%.5f" : "%.3f", gb);
+            }
+            if (formatted == null) continue;
+            // Die Karten stehen als "Noch <Zahl> ... <Label>" hintereinander:
+            // Das erste Label NACH der Zahl ordnet sie Inland oder Roaming zu.
+            int ii = firstLabelAfter(INLAND, txt, m.end());
+            int ir = firstLabelAfter(ROAMING, txt, m.end());
+            boolean isIn = ii >= 0 && (ir < 0 || ii < ir);
+            boolean isRo = ir >= 0 && (ii < 0 || ir < ii);
+            if (isIn && inland == null) inland = formatted;
+            if (!isRo) candidates.put(formatted, formatted);
         }
-        return null;
+        if (inland != null) return inland;
+        return candidates.size() == 1 ? candidates.values().iterator().next() : null;
+    }
+
+    private static int firstLabelAfter(Pattern p, String txt, int from) {
+        Matcher m = p.matcher(txt);
+        return m.find(from) ? m.start() : -1;
     }
 
     /**
@@ -80,6 +104,24 @@ public final class RestParser {
         try {
             return Double.valueOf(s);
         } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Aufgeräumte Speicher-/Anzeigeform eines Restwerts: höchstens 3
+     * Nachkommastellen (bei sehr kleinen Werten 5), ohne überflüssige Nullen.
+     * Der Wert bleibt in GB mit Punkt als Dezimalzeichen gespeichert.
+     */
+    public static String normalizeRest(String rest) {
+        if (rest == null) return null;
+        try {
+            double v = Double.parseDouble(rest.trim().replace(',', '.'));
+            if (v < 0 || Double.isNaN(v) || Double.isInfinite(v)) return null;
+            String s = String.format(Locale.US, v > 0 && v < 0.01 ? "%.5f" : "%.3f", v);
+            if (s.contains(".")) s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+            return s;
+        } catch (Exception e) {
             return null;
         }
     }

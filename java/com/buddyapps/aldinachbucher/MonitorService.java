@@ -430,7 +430,7 @@ public class MonitorService extends Service {
                 }
                 Object restObj = parsed.opt("rest");
                 String rest = restObj == null || restObj == org.json.JSONObject.NULL
-                        ? null : String.valueOf(restObj);
+                        ? null : RestParser.normalizeRest(String.valueOf(restObj));
                 Object clickedObj = parsed.opt("clicked");
                 boolean clicked = clickedObj != null && clickedObj != org.json.JSONObject.NULL;
                 if (rest != null && !rest.isEmpty() && !"null".equals(rest)) {

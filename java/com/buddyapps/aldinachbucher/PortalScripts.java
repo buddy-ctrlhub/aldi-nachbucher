@@ -39,13 +39,40 @@ final class PortalScripts {
             + "var txt='';for(var i=0;i<docs.length;i++){txt+='\\n'+docs[i].body.innerText+'\\n'+docs[i].body.textContent;}"
             + "var otp=/verify otp|verification code|bestätigungscode|sicherheitscode/i.test(txt);"
             + "var rest=null;"
-            // Zuerst die eindeutige Portal-Zeile "Noch X GB" / "Noch X MB", sonst irgendein GB/MB-Wert.
-            + "var gbn=txt.match(/Noch\\s*([\\d.,]+)\\s*GB/i);"
-            + "var mbn=txt.match(/Noch\\s*([\\d.,]+)\\s*MB/i);"
-            + "if(gbn){rest=parseFloat(gbn[1].replace(',','.'));}"
-            + "else if(mbn){rest=parseFloat(mbn[1].replace(',','.'))/1024;}"
+            // Beim Tarif stehen oft zwei Karten im DOM: "Noch 862 MB ... Inland" und
+            // "Noch 25,2 GB ... Roaming EU". Wichtig ist das Inland-Volumen - die EU-Karte
+            // darf nicht bevorzugt werden, nur weil sie in GB statt MB angegeben ist.
+            + "function num(s){s=String(s||'').trim();if(s.indexOf(',')>=0){if(s.indexOf('.')>=0)s=s.replace(/\\./g,'');s=s.replace(',','.');}else if(/^\\d{1,3}(\\.\\d{3})+$/.test(s)){s=s.replace(/\\./g,'');}return s;}"
+            + "function toGb(n,u){var v=parseFloat(num(n));if(isNaN(v))return null;return /^mb$/i.test(u)?v/1024:v;}"
+            + "function chooseRest(){"
+            // 1) Beste Quelle: das kleinste DOM-Element, das genau EINE Volumen-Angabe
+            //    und "Inland" (ohne Roaming/Ausland) enthält - die Inland-Karte selbst.
+            + "for(var q=0;q<docs.length;q++){"
+            + "var els=docs[q].querySelectorAll('*');"
+            + "for(var z=0;z<els.length;z++){"
+            + "var raw=(els[z].innerText&&els[z].innerText.indexOf('Noch')>=0)?els[z].innerText:(els[z].textContent||'');"
+            + "if(raw.indexOf('Noch')<0)continue;"
+            + "var t=norm(raw);if(t.length>400)continue;"
+            + "var re2=/noch\\s*([\\d.,]+)\\s*(gb|mb)/gi,mm=re2.exec(t);"
+            + "if(!mm)continue;if(re2.exec(t))continue;"
+            + "if(t.indexOf('inland')>=0&&t.indexOf('roaming')<0&&t.indexOf('ausland')<0&&!/\\beu\\b/.test(t)){"
+            + "var dv=toGb(mm[1],mm[2]);if(dv!==null)return dv;}"
+            + "}}"
+            // 2) Text-Fallback: Die Karten stehen als "Noch <Zahl> ... <Label>" hintereinander,
+            //    also entscheidet das erste Label NACH der Zahl (Inland vs Roaming/EU/Ausland).
+            + "var re=/Noch\\s*([\\d.,]+)\\s*(GB|MB)/gi,all=[],m;"
+            + "while((m=re.exec(txt))!==null){all.push({v:toGb(m[1],m[2]),end:re.lastIndex});}"
+            + "var vals={};"
+            + "for(var i=0;i<all.length;i++){var x=all[i];if(x.v===null)continue;"
+            + "var tail=txt.slice(x.end);"
+            + "var ii=tail.search(/\\bInland\\b/i),ir=tail.search(/\\b(?:Roaming|EU|Ausland)\\b/i);"
+            + "if(ii>=0&&(ir<0||ii<ir))return x.v;"
+            + "if(ir<0||(ii>=0&&ii<ir))vals[String(x.v)]=x.v;}"
+            + "var ks=Object.keys(vals);"
+            + "return ks.length===1?vals[ks[0]]:null;}"
             // Kein generischer GB/MB-Fallback: lieber "unbekannt" als die falsche Zahl
-            // von einem anderen Zähler auf der Seite (z. B. "25,2 GB von 25,2 GB").
+            // von einem anderen Zähler oder der Roaming-Karte.
+            + "rest=chooseRest();"
             + "var hit=null;var cands=[];"
             + "if(!otp&&rest!==null&&(__FORCE__||rest<1.0)){"
             + "for(var k=0;k<docs.length&&!hit;k++){"
