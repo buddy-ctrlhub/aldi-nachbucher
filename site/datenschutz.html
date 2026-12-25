@@ -6,9 +6,11 @@
 <meta name="color-scheme" content="light">
 <title>Datenschutz – ALDI-Nachbucher</title>
 <meta name="description" content="Datenschutz bei ALDI-Nachbucher: keine Cookies, kein Tracking, keine Cloud – welche Daten wo bleiben.">
+<link rel="canonical" href="https://aldi-nachbucher.surge.sh/datenschutz.html">
 <meta name="theme-color" content="#202B78">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23202B78'/%3E%3Cpath d='M31 63 A23 23 0 0 1 77 63' fill='none' stroke='%23EF7C1C' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M54 63 L65 47' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='54' cy='63' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -26,39 +28,114 @@
       </span>
       <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
     </a>
-    <a class="btn btn-ghost btn-sm header-cta" href="index.html">← Zur Startseite</a>
+    <nav class="nav" aria-label="Hauptnavigation">
+      <a href="funktionen.html">Funktionen</a>
+      <a href="update.html">Update</a>
+      <a href="installieren.html">Installieren</a>
+      <a href="datenschutz.html" aria-current="page">Datenschutz</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      APK laden
+    </a>
   </div>
 </header>
 
-<main id="main" class="privacy-main">
-  <div class="wrap">
-    <article class="privacy-card">
-      <span class="kicker">Datenschutz</span>
+<main id="main">
+  <div class="page-head">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Brotkrumennavigation">
+        <a href="index.html">Start</a> <span aria-hidden="true">/</span> <span aria-current="page">Datenschutz</span>
+      </nav>
       <h1>Datenschutz</h1>
-      <p class="privacy-intro">Kurzfassung: Diese Seite setzt keine Cookies, zählt nicht und lädt kein Tracking. Die App speichert nichts in einer Cloud.</p>
+      <p class="lede">Kurzfassung: Diese Seite setzt keine Cookies, zählt nicht und lädt kein Tracking. Die App speichert nichts in einer Cloud.</p>
+    </div>
+  </div>
 
-      <h2>Diese Website</h2>
-      <ul>
-        <li>Keine Cookies, kein Analytics, keine Werbung, keine Formulare.</li>
-        <li>Der Hoster (Surge) liefert die Seite aus und verarbeitet dabei technisch bedingt deine IP-Adresse in Server-Logs.</li>
-        <li>Für die Versionsanzeige fragt die Seite einmal <a href="https://api.github.com/repos/buddy-ctrlhub/aldi-nachbucher/releases/latest">api.github.com</a> ab – dabei wird deine IP-Adresse an GitHub übertragen. Die Antwort wird nur lokal im Browser zwischengespeichert.</li>
-      </ul>
+  <div class="page-body">
+    <div class="wrap layout">
+      <article class="prose">
+        <h2 id="website">Diese Website</h2>
+        <ul>
+          <li>Keine Cookies, kein Analytics, keine Werbung, keine Formulare.</li>
+          <li>Der Hoster (Surge) liefert die Seite aus und verarbeitet dabei technisch bedingt deine IP-Adresse in Server-Logs.</li>
+          <li>Für die Versionsanzeige fragt die Seite einmal <a href="https://api.github.com/repos/buddy-ctrlhub/aldi-nachbucher/releases/latest">api.github.com</a> ab – dabei wird deine IP-Adresse an GitHub übertragen. Die Antwort wird nur lokal im Browser zwischengespeichert.</li>
+        </ul>
 
-      <h2>Die App</h2>
-      <ul>
-        <li>Kein Konto, keine Cloud, kein Server des Entwicklers: Restvolumen, Verlauf und Einstellungen bleiben auf deinem Gerät.</li>
-        <li>Rufnummer und Passwort werden nur an das offizielle ALDI-TALK-Portal übermittelt, um dich dort anzumelden – sie werden <b>nie gespeichert</b>.</li>
-        <li>Der Bestätigungscode aus der SMS wird über den Benachrichtigungszugriff gelesen; gespeichert wird nur der Code, nie der Nachrichtentext.</li>
-        <li>Ein technisches API-Log (Endpunkte und Antwort-Auszüge des Portals) kann lokal im App-Verzeichnis liegen. Es verlässt das Gerät nur, wenn du es über „API-Log teilen“ selbst weitergibst, und lässt sich in der App löschen.</li>
-        <li>Die Update-Prüfung fragt höchstens alle 6 Stunden (und auf Knopfdruck unter „Nach Updates suchen“) <code>api.github.com</code> nach dem neuesten Release. Das APK wird nur von GitHub geladen und vor der Übergabe an den Android-Installer geprüft.</li>
-      </ul>
+        <h2 id="app">Die App</h2>
+        <ul>
+          <li>Kein Konto, keine Cloud, kein Server des Entwicklers: Restvolumen, Verlauf und Einstellungen bleiben auf deinem Gerät.</li>
+          <li>Rufnummer und Passwort werden nur an das offizielle ALDI-TALK-Portal übermittelt, um dich dort anzumelden – sie werden <strong>nie gespeichert</strong>.</li>
+          <li>Der Bestätigungscode aus der SMS wird über den Benachrichtigungszugriff gelesen; gespeichert wird nur der Code, nie der Nachrichtentext.</li>
+          <li>Ein technisches API-Log (Endpunkte und Antwort-Auszüge des Portals) kann lokal im App-Verzeichnis liegen. Es verlässt das Gerät nur, wenn du es über „API-Log teilen“ selbst weitergibst, und lässt sich in der App löschen.</li>
+          <li>Die Update-Prüfung fragt höchstens alle 6 Stunden (und auf Knopfdruck unter „Nach Updates suchen“) <code>api.github.com</code> nach dem neuesten Release. Das APK wird nur von GitHub geladen und vor der Übergabe an den Android-Installer geprüft.</li>
+        </ul>
 
-      <h2>Kontakt</h2>
-      <p>Fragen oder Wünsche zur Datenverarbeitung: über das <a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">GitHub-Repository</a> des Projekts.</p>
+        <h2 id="kontakt">Kontakt</h2>
+        <p>Fragen oder Wünsche zur Datenverarbeitung: über das <a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">GitHub-Repository</a> des Projekts.</p>
+      </article>
 
-      <p class="privacy-footer">ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK</p>
-    </article>
+      <aside class="aside">
+        <div class="download-box">
+          <h2>APK herunterladen</h2>
+          <p class="meta">Android 8+ · <span data-release>Version wird geladen …</span></p>
+          <a class="btn btn-primary" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            APK herunterladen
+          </a>
+          <p class="alt"><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Alle Versionen</a> · <a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a></p>
+        </div>
+        <nav class="toc" aria-label="Auf dieser Seite">
+          <h2>Auf dieser Seite</h2>
+          <ul>
+            <li><a href="#website">Diese Website</a></li>
+            <li><a href="#app">Die App</a></li>
+            <li><a href="#kontakt">Kontakt</a></li>
+          </ul>
+        </nav>
+      </aside>
+    </div>
   </div>
 </main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 108 108" width="32" height="32">
+              <rect width="108" height="108" rx="24" fill="#202B78"/>
+              <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
+              <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="54" cy="63" r="4" fill="#fff"/>
+            </svg>
+          </span>
+          <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
+        </a>
+        <p>Inoffizielle App für ALDI-TALK-Kunden mit „Unendlich nachbuchen“. Sie steht in keiner Verbindung zu ALDI oder ALDI TALK.</p>
+      </div>
+      <nav class="footer-col" aria-label="Seiten">
+        <h2>Seiten</h2>
+        <ul>
+          <li><a href="index.html">Start</a></li>
+          <li><a href="funktionen.html">Funktionen</a></li>
+          <li><a href="update.html">Update</a></li>
+          <li><a href="installieren.html">Installieren</a></li>
+          <li><a href="datenschutz.html">Datenschutz</a></li>
+        </ul>
+      </nav>
+      <div class="footer-col">
+        <h2>Projekt</h2>
+        <ul>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode auf GitHub</a></li>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases">Alle Versionen</a></li>
+          <li><a href="https://github.com/buddy-ctrlhub/aldi-nachbucher/issues">Problem melden</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="footer-legal">ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · Made with passion by Buddy</p>
+  </div>
+</footer>
 </body>
 </html>
