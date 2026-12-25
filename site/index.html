@@ -14,154 +14,289 @@
 <meta property="og:url" content="https://aldi-nachbucher.surge.sh/">
 <meta property="og:locale" content="de_DE">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23202B78'/%3E%3Ctext x='50' y='70' font-size='56' font-weight='800' text-anchor='middle' fill='%23EF7C1C' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
-<style>
-  /* --orange ist Flächenfarbe: auf Papier nur ~2.6:1 – nie als Textfarbe auf hellem Grund. */
-  :root { --blue:#202B78; --orange:#EF7C1C; --orange-ink:#B45309; --ink:#1B1B2F; --muted:#525252; --paper:#F4F4F4; --line:#E1E6F9; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--paper); color:var(--ink); }
-  .wrap { max-width:960px; margin:0 auto; padding:0 24px; }
-  .topbar { background:var(--blue); color:#fff; }
-  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; padding:18px 24px; }
-  .brand { font-weight:800; font-size:20px; letter-spacing:-.01em; }
-  .brand b { color:var(--orange); }
-  .chip { display:inline-block; font-size:11px; letter-spacing:.08em; background:var(--orange); color:var(--blue); border-radius:99px; padding:4px 10px; font-family:ui-monospace,monospace; font-weight:800; }
-  .btn { display:inline-block; background:var(--orange); color:var(--blue); padding:12px 22px; border-radius:14px; text-decoration:none; font-weight:700; transition:transform .12s ease; }
-  @media (hover:hover) { .btn:hover { filter:brightness(.94); } .btn.ghost:hover { background:rgba(32,43,120,.08); } }
-  .btn:active { transform:scale(.97); }
-  .btn.on-dark { background:#fff; color:var(--blue); }
-  a:focus-visible, button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; border-radius:4px; }
-  .btn.blue { background:var(--blue); color:#fff; }
-  .btn.ghost { background:transparent; color:var(--blue); border:1px solid var(--blue); }
-  .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:4px; }
-  @media (prefers-reduced-motion: reduce) { .btn { transition:none; } }
-  .hero { display:grid; grid-template-columns:1.2fr 1fr; gap:40px; align-items:center; padding:56px 0 72px; }
-  h1 { font-size:clamp(32px,5vw,52px); line-height:1.05; letter-spacing:-.02em; color:var(--blue); }
-  h1 em { font-style:normal; color:var(--orange-ink); }
-  .sub { margin:18px 0 28px; color:var(--muted); font-size:18px; line-height:1.5; max-width:48ch; }
-  .phone { background:#fff; border:1px solid var(--line); border-radius:28px; padding:22px; box-shadow:0 24px 60px -30px rgba(32,43,120,.3); }
-  .metric { font-family:ui-monospace,monospace; font-weight:800; font-size:44px; color:var(--blue); margin-top:14px; }
-  .metric small { font-size:14px; color:var(--muted); font-weight:400; }
-  .row { display:flex; gap:10px; margin-top:14px; }
-  .cell { flex:1; border:1px solid var(--line); border-radius:16px; padding:10px 12px; }
-  .cell b { font-family:ui-monospace,monospace; display:block; font-size:18px; color:var(--blue); }
-  .cell span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
-  .mock-label { font-size:12px; color:var(--muted); margin-top:16px; font-family:ui-monospace,monospace; font-weight:700; }
-  .mock-note { font-size:12px; color:var(--muted); }
-  section { padding:64px 0; border-top:1px solid var(--line); }
-  h2 { font-size:30px; letter-spacing:-.01em; margin-bottom:10px; color:var(--blue); }
-  .lead { color:var(--muted); margin-bottom:36px; max-width:60ch; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:18px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:22px; }
-  .card h3 { font-size:16px; margin-bottom:8px; color:var(--blue); }
-  .card p { color:var(--muted); font-size:14px; line-height:1.5; }
-  .num { font-family:ui-monospace,monospace; color:var(--orange-ink); font-weight:800; font-size:13px; display:block; margin-bottom:10px; }
-  .dl { text-align:center; }
-  .dl .btn { font-size:18px; padding:16px 34px; }
-  ol.steps { text-align:left; max-width:520px; margin:28px auto 0; color:var(--muted); line-height:1.7; }
-  footer { padding:36px 0; color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
-  a { color:var(--blue); }
-  @media (max-width:760px){ .hero{grid-template-columns:1fr;} }
-</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23202B78'/%3E%3Cpath d='M31 63 A23 23 0 0 1 77 63' fill='none' stroke='%23EF7C1C' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M54 63 L65 47' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='54' cy='63' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap">
-    <div class="brand">ALDI<b>-</b>Nachbucher</div>
-    <a class="btn on-dark" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">Download</a>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 108 108" width="34" height="34">
+          <rect width="108" height="108" rx="24" fill="#202B78"/>
+          <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
+          <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="54" cy="63" r="4" fill="#fff"/>
+        </svg>
+      </span>
+      <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
+    </a>
+    <nav class="nav" aria-label="Hauptnavigation">
+      <a href="#funktionen">Funktionen</a>
+      <a href="#update">Update</a>
+      <a href="#installieren">Installieren</a>
+      <a href="#hilfe">Hilfe</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      APK laden
+    </a>
   </div>
 </header>
-<div class="wrap">
 
-<main>
-  <div class="hero">
-    <div>
-      <span class="chip">UNENDLICH NACHBUCHEN · AUTOMATISCH</span>
-      <h1 style="margin-top:16px;">Nie wieder<br><em>64 kbit/s.</em></h1>
-      <p class="sub">Dein ALDI-TALK-Tarif mit „Unendlich nachbuchen": Unter 1 GB bucht die App das kostenlose +1 GB automatisch nach – im Hintergrund, ganz ohne die ALDI-TALK-App zu öffnen.</p>
-      <div class="actions">
-        <a class="btn" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">APK herunterladen</a>
-        <a class="btn ghost" href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="kicker">Unendlich nachbuchen · automatisch</span>
+        <h1 id="hero-title">Nie wieder <span class="accent">64 kbit/s.</span></h1>
+        <p class="lede">Dein ALDI-TALK-Tarif mit „Unendlich nachbuchen“: Sobald unter 1 GB übrig ist, bucht die App das kostenlose <strong>+1 GB</strong> automatisch nach – im Hintergrund, ohne dass du die ALDI-TALK-App öffnen musst.</p>
+        <div class="actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            APK herunterladen
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/buddy-ctrlhub/aldi-nachbucher">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M8 6 2.5 12 8 18m8-12 5.5 6L16 18M13.8 4.5l-3.6 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Quellcode
+          </a>
+        </div>
+        <p class="release" id="release-line" aria-live="polite">
+          <span class="rel-dot" aria-hidden="true"></span>
+          <span id="release-text">Neueste Version wird geladen …</span>
+        </p>
       </div>
-    </div>
-    <div class="phone" aria-hidden="true">
-      <span class="chip">AUTO · AN</span>
-      <div class="mock-label">RESTVOLUMEN</div>
-      <div class="metric">1,90 <small>GB</small></div>
-      <div class="mock-note">Unter 1 GB wird das kostenlose +1 GB gebucht.</div>
-      <div class="row">
-        <div class="cell"><b>2,96</b><span>Mbps ↓</span></div>
-        <div class="cell"><b>145,16</b><span>Mbps ↑</span></div>
-        <div class="cell"><b>3 ms</b><span>Ping</span></div>
-      </div>
-    </div>
-  </div>
 
-  <section>
-    <h2>Was sie kann</h2>
-    <p class="lead">Gebaut für „Unendlich nachbuchen": ALDI TALK gibt unbegrenzt oft 1 GB gratis – diese App holt es für dich.</p>
-    <div class="grid">
-      <div class="card"><span class="num">01</span><h3>Automatisch nachbuchen</h3><p>Unter 1 GB tippt sie das kostenlose „+1 GB" im Kundenportal – Aufladen und Käufe sind hart gesperrt.</p></div>
-      <div class="card"><span class="num">02</span><h3>OTP selbst gelesen</h3><p>Verlangt ALDI einen Bestätigungscode, liest sie ihn aus der SMS-Benachrichtigung und bestätigt.</p></div>
-      <div class="card"><span class="num">03</span><h3>Anmelden in der App</h3><p>Rufnummer und Passwort in eigenen Feldern – die App meldet sich unsichtbar im Portal an. Das Passwort wird nie gespeichert.</p></div>
-      <div class="card"><span class="num">04</span><h3>Netz-Anzeige</h3><p>Download, Upload, Ping und Datenverbrauch – wie ein kleiner Netz-Monitor.</p></div>
-      <div class="card"><span class="num">05</span><h3>Widget &amp; Kachel</h3><p>Restvolumen auf dem Startbildschirm, im Vorhang – und als Verlaufs-Kurve in der App.</p></div>
+      <div class="preview" aria-hidden="true">
+        <div class="app-frame">
+          <div class="mock-head">
+            <span class="mock-title">ALDI-Nachbucher</span>
+            <span class="mock-chip">AUTO · AN</span>
+          </div>
+          <div class="mock-hero">
+            <div class="mock-label">Restvolumen</div>
+            <div class="mock-rest"><b>1,90</b><span>GB</span></div>
+            <p class="mock-hint">Unter 1 GB gratis +1 GB nachbuchen.</p>
+            <svg class="spark" viewBox="0 0 300 62" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 46 C24 44 34 30 58 32 S94 48 118 40 146 14 172 18 206 42 232 34 270 10 300 6" fill="none" stroke="#FFB067" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M0 46 C24 44 34 30 58 32 S94 48 118 40 146 14 172 18 206 42 232 34 270 10 300 6 L300 62 L0 62 Z" fill="rgba(255,176,103,.14)"/>
+              <circle cx="300" cy="6" r="4" fill="#fff"/>
+            </svg>
+            <div class="mock-check">Geprüft vor 1 Min. · Online</div>
+          </div>
+          <div class="mock-net">
+            <div class="mock-net-head">
+              <span class="mock-label mock-label--plain">Netz</span>
+              <span class="mock-pill">Messen</span>
+            </div>
+            <div class="mock-cells">
+              <div class="mock-cell"><b>2,96</b><span>Mbps ↓</span></div>
+              <div class="mock-cell"><b>145,16</b><span>Mbps ↑</span></div>
+              <div class="mock-cell"><b>3 ms</b><span>Ping</span></div>
+            </div>
+            <p class="mock-traffic">Verbrauch seit Neustart: <strong>18,93 GB</strong></p>
+          </div>
+          <div class="mock-cta">+1 GB kostenlos nachbuchen</div>
+        </div>
+        <div class="toast">
+          <span class="toast-icon">✓</span>
+          <span><b>+1 GB nachgebucht</b><small>Kostenlos · vor wenigen Sekunden</small></span>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="dl">
-    <h2>Installieren</h2>
-    <p class="lead" style="margin:0 auto 26px;">Direkt als APK – kein Play Store nötig.</p>
-    <a class="btn" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">ALDI-Nachbucher APK laden</a>
-    <p class="lead" id="ver" aria-live="polite" style="margin:12px auto 0;font-size:13px;min-height:1.4em;"></p>
-    <ol class="steps">
-      <li>APK herunterladen und öffnen.</li>
-      <li>Android fragt einmal nach: „Dieser Quelle erlauben" – bestätigen.</li>
-      <li>„Installieren" tippen, dann in der App einmal anmelden.</li>
-    </ol>
+  <section class="section" id="funktionen" aria-labelledby="funktionen-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Funktionen</span>
+        <h2 id="funktionen-title">Was sie kann</h2>
+        <p class="lead">Gebaut für „Unendlich nachbuchen“: ALDI TALK gibt unbegrenzt oft 1 GB gratis – diese App holt es für dich, ohne dass du etwas tun musst.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Automatisch nachbuchen</h3>
+          <p>Sobald weniger als 1 GB übrig ist, tippt sie im Kundenportal das kostenlose „+1 GB“. Aufladen, Käufe, Optionen und Tarifwechsel sind hart gesperrt.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon card-icon--accent" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M7 3v4m10-4v4M6 7h12v3a6 6 0 0 1-12 0V7Zm6 9v5m-3 0h6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Bestätigungscode (OTP)</h3>
+          <p>Verlangt ALDI einen Code, liest sie ihn aus der SMS-Benachrichtigung und trägt ihn ein. Ohne Benachrichtigungszugriff tippst du ihn einfach selbst ein.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><rect x="5" y="10" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></div>
+          <h3>Anmelden in der App</h3>
+          <p>Rufnummer und Passwort gibst du in eigenen Feldern ein – die App meldet sich unsichtbar im Portal an. Das Passwort wird nie gespeichert.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M13.5 4.5l-3 15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Per API nachbuchen</h3>
+          <p>Wiederholt auf Knopfdruck genau einen zuvor beobachteten Gratis-Buchungsaufruf – mit Kosten-Muster-Sperre, Restprüfung und ohne automatische Wiederholung.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon card-icon--accent" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 17a9 9 0 1 1 16 0M12 14l4-5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="14" r="1.6" fill="currentColor"/></svg></div>
+          <h3>Netz-Anzeige</h3>
+          <p>Datenverbrauch live im Blick; Download, Upload und Ping nur auf Knopfdruck („Messen“) – so nimmt die App beim Surfen kein Netz und keine Daten weg.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><rect x="4" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="13" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="4" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M13 16.5h7M16.5 13v7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></div>
+          <h3>Widget, Kachel &amp; Verlauf</h3>
+          <p>Restvolumen auf dem Startbildschirm und in den Schnelleinstellungen, dazu eine Verlaufs-Kurve in der App.</p>
+        </article>
+      </div>
+    </div>
   </section>
 
-  <section>
-    <h2>Wenn Android blockt</h2>
-    <p class="lead">Xiaomi, HyperOS und Play Protect sperren Apps aus dem Browser manchmal. Die App zeigt dafür selbst eine Anleitung mit Direktsprung in die Einstellungen.</p>
-    <div class="grid">
-      <div class="card"><span class="num">01</span><h3>Installation</h3><p>Kommt eine Play-Protect-Warnung: „Mehr Details" → „Trotzdem installieren".</p></div>
-      <div class="card"><span class="num">02</span><h3>Eingeschränkte Einstellungen</h3><p>Einstellungen → Apps → ALDI-Nachbucher → drei Punkte ⋮ → „Eingeschränkte Einstellungen zulassen".</p></div>
-      <div class="card"><span class="num">03</span><h3>Benachrichtigungen</h3><p>Danach „Benachrichtigungszugriff" erlauben – dann liest die App den SMS-Code selbst. Ohne Zugriff tippst du ihn einfach ein.</p></div>
+  <section class="section" id="update" aria-labelledby="update-title">
+    <div class="wrap">
+      <div class="update-panel">
+        <div class="update-grid">
+          <div>
+            <span class="kicker">Ein-Klick-Update</span>
+            <h2 id="update-title">Immer aktuell – direkt in der App.</h2>
+            <p class="panel-lede">Kein Suchen nach der neuesten APK: Die App meldet sich selbst, wenn ein neues Release da ist, lädt es herunter und übergibt es an Android.</p>
+            <ul class="update-list">
+              <li><span class="tick" aria-hidden="true">✓</span><span>Prüft höchstens alle 6 Stunden das neueste GitHub-Release – und auf Knopfdruck in den Einstellungen unter „Nach Updates suchen“.</span></li>
+              <li><span class="tick" aria-hidden="true">✓</span><span>Lädt das APK nur von GitHub, prüft Paketname und Versionsnummer, bevor der Installer startet.</span></li>
+              <li><span class="tick" aria-hidden="true">✓</span><span>Einmalig „Aus dieser Quelle zulassen“ erlauben – danach genügt ein Tipp auf „Aktualisieren“.</span></li>
+            </ul>
+          </div>
+          <div class="mock-dialog" aria-hidden="true">
+            <h3>Update verfügbar</h3>
+            <p>Version 1.8.22 ist da – du hast 1.8.21.</p>
+            <div class="mock-dialog-actions">
+              <span class="mock-btn mock-btn--plain">Später</span>
+              <span class="mock-btn mock-btn--plain">Nicht mehr zeigen</span>
+              <span class="mock-btn mock-btn--primary">Jetzt aktualisieren</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="installieren" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="install-card">
+        <span class="kicker">Installieren</span>
+        <h2 id="install-title">In drei Schritten startklar.</h2>
+        <p class="lead">Direkt als APK – kein Play Store, kein Konto bei uns. Für Android 8 und neuer.</p>
+        <div class="install-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            ALDI-Nachbucher APK laden
+          </a>
+          <p class="release release--center" id="release-line-2" aria-live="polite">
+            <span class="rel-dot" aria-hidden="true"></span>
+            <span id="release-text-2">Neueste Version wird geladen …</span>
+          </p>
+        </div>
+        <ol class="steps">
+          <li><strong>APK herunterladen</strong> und in den Downloads antippen.</li>
+          <li><strong>Quelle erlauben:</strong> Android fragt einmal „Dieser Quelle erlauben“ – bestätigen.</li>
+          <li><strong>Installieren</strong> tippen, App öffnen und einmal anmelden.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="hilfe" aria-labelledby="hilfe-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Hilfe</span>
+        <h2 id="hilfe-title">Wenn Android blockt</h2>
+        <p class="lead">Xiaomi, HyperOS und Play Protect sperren Apps aus dem Browser manchmal. Die App zeigt dafür selbst eine Anleitung mit Direktsprung in die Einstellungen.</p>
+      </div>
+      <div class="feature-grid help-grid">
+        <article class="card">
+          <div class="card-icon card-icon--accent" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M12 3 2.8 19h18.4L12 3Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 10v4m0 2.6v.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></div>
+          <h3>Play-Protect-Warnung</h3>
+          <p>Kommt „Blockiert von Play Protect“: auf „Mehr Details“ und dann auf „Trotzdem installieren“ tippen.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
+          <h3>Eingeschränkte Einstellungen</h3>
+          <p>Einstellungen → Apps → ALDI-Nachbucher → drei Punkte ⋮ → „Eingeschränkte Einstellungen zulassen“.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2.5h-15L6 16Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></div>
+          <h3>Benachrichtigungszugriff</h3>
+          <p>Danach „Benachrichtigungszugriff“ erlauben – dann liest die App den SMS-Code selbst. Ohne Zugriff tippst du ihn einfach ein.</p>
+        </article>
+      </div>
     </div>
   </section>
 </main>
 
-  <footer>
-    <span>ALDI-Nachbucher · MIT-Lizenz · inoffiziell, nicht von ALDI TALK · <a href="datenschutz.html">Datenschutz</a></span>
-    <span>Made with passion by Buddy</span>
-  </footer>
-</div>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html" aria-label="ALDI-Nachbucher – Startseite">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 108 108" width="32" height="32">
+            <rect width="108" height="108" rx="24" fill="#202B78"/>
+            <path d="M31 63 A23 23 0 0 1 77 63" fill="none" stroke="#EF7C1C" stroke-width="6" stroke-linecap="round"/>
+            <path d="M54 63 L65 47" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="54" cy="63" r="4" fill="#fff"/>
+          </svg>
+        </span>
+        <span class="brand-name">ALDI<b>-</b>Nachbucher</span>
+      </a>
+      <p>Inoffizielle App für ALDI-TALK-Kunden mit „Unendlich nachbuchen“ – steht in keiner Verbindung zu ALDI oder ALDI TALK.</p>
+    </div>
+    <nav class="footer-links" aria-label="Fußzeilen-Navigation">
+      <a href="#funktionen">Funktionen</a>
+      <a href="#update">Update</a>
+      <a href="#installieren">Installieren</a>
+      <a href="datenschutz.html">Datenschutz</a>
+      <a href="https://github.com/buddy-ctrlhub/aldi-nachbucher">Quellcode</a>
+    </nav>
+    <p class="footer-fine">ALDI-Nachbucher · MIT-Lizenz · Made with passion by Buddy</p>
+  </div>
+</footer>
+
 <script>
-(function(){
-  var el = document.getElementById('ver');
-  if (!el) return;
-  var KEY = 'aldi-nachbucher-version';
+(function () {
+  var texts = [
+    document.getElementById('release-text'),
+    document.getElementById('release-text-2')
+  ];
+  var lines = [
+    document.getElementById('release-line'),
+    document.getElementById('release-line-2')
+  ];
+  if (!texts[0]) return;
+  var KEY = 'aldi-nachbucher-release-v1';
+
+  function render(text, ok) {
+    texts.forEach(function (t) { if (t) t.textContent = text; });
+    lines.forEach(function (l) { if (l) l.classList.toggle('is-ok', !!ok); });
+  }
+
   var cached = null;
-  try { cached = localStorage.getItem(KEY); } catch (e) {}
-  if (cached) el.textContent = cached;
+  try { cached = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (cached && cached.text) render(cached.text, cached.ok);
+
   fetch('https://api.github.com/repos/buddy-ctrlhub/aldi-nachbucher/releases/latest')
-    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function(d){
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
       if (!d.tag_name) throw new Error('kein Tag');
-      var day = new Date(d.published_at).toLocaleDateString('de-DE');
-      var txt = 'Neueste Version ' + d.tag_name.replace(/^v/, '') + ' · ' + day;
-      el.textContent = txt;
-      try { localStorage.setItem(KEY, txt); } catch (e) {}
+      var day = d.published_at ? new Date(d.published_at).toLocaleDateString('de-DE') : '';
+      var txt = 'Neueste Version ' + d.tag_name.replace(/^v/, '') + (day ? ' · ' + day : '');
+      render(txt, true);
+      try { localStorage.setItem(KEY, JSON.stringify({ text: txt, ok: true })); } catch (e) {}
     })
-    .catch(function(){
-      // Rate-Limit/offline: letzten bekannten Stand zeigen, sonst ehrlich verlinken.
-      if (!el.textContent) el.textContent = 'Version: siehe Release-Seite auf GitHub.';
+    .catch(function () {
+      // Rate-Limit oder offline: letzten bekannten Stand zeigen, sonst ehrlich verlinken.
+      if (!cached || !cached.text) render('Version auf der GitHub-Release-Seite ansehen', false);
     });
 })();
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ALDI-Nachbucher","applicationCategory":"UtilitiesApplication","operatingSystem":"Android","url":"https://aldi-nachbucher.surge.sh/","downloadUrl":"https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Buddy"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ALDI-Nachbucher","applicationCategory":"UtilitiesApplication","operatingSystem":"Android","url":"https://aldi-nachbucher.surge.sh/","downloadUrl":"https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk","softwareVersion":"1.8.22","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Buddy"},"license":"https://opensource.org/license/mit"}
 </script>
 </body>
 </html>
