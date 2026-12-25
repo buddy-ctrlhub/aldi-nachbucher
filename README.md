@@ -32,7 +32,7 @@ Die App prüft höchstens alle 6 Stunden (und auf Knopfdruck in den Einstellunge
 | Baustein | Aufgabe |
 | --- | --- |
 | `MainActivity` | Ruhiger Hauptbildschirm (Restvolumen, Netzwerte, ein Knopf); Einstellungen als eigenes Blatt für Konto, Automatik, Berechtigungen, API-Mitschnitt und Protokoll |
-| `MonitorService` | Vordergrunddienst: prüft das Restvolumen leicht per API (alle 2–30 Minuten), lädt die Portalseite nur zum Nachbuchen und entlädt sie danach wieder |
+| `MonitorService` | Vordergrunddienst: prüft das Restvolumen leicht per API (nahe 1 GB alle 30–60 s, sonst alle 2–30 Minuten; bei Mobilfunk-Datenverkehr sofort), lädt die Portalseite nur zum Nachbuchen und entlädt sie danach wieder |
 
 Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder werden mit echten Input-Events gefüllt, Knöpfe mit einer vollen Pointer-Event-Kette gedrückt – so, wie ein Finger es täte. Der Bestätigungscode kommt aus der SMS-Benachrichtigung.
 

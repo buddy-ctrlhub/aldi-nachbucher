@@ -43,6 +43,24 @@ public class RestParserTest {
         eq("rest im Array", "2.00", RestParser.parseJsonRest("{\"items\":[{\"left\":2}]}"));
         eq("kein Volumen", null, RestParser.parseJsonRest("{\"data\":{\"price\":5}}"));
         eq("kaputtes JSON", null, RestParser.parseJsonRest("nicht json"));
+        // Offers-Antwort: allocated/used in Kibibyte, EU-Grant zählt nicht
+        eq("offers: Inland 0,608 GB", "0.608", RestParser.parseJsonRest(
+                "{\"subscribedOffers\":[{\"status\":\"active\",\"isOnDemandRefillApplicable\":true,"
+                        + "\"pack\":[{\"type\":\"data\",\"balanceAttributeReference\":\"dataGrantAmountFUP\","
+                        + "\"allocated\":\"16384.5\",\"used\":\"100.0\",\"unit\":\"kilobytes\"},"
+                        + "{\"type\":\"data\",\"balanceAttributeReference\":\"dataGrant\","
+                        + "\"allocated\":\"5242880\",\"used\":\"4605209.6\",\"unit\":\"kilobytes\"}]}]}"));
+        eq("offers: Exponent, ohne unit", "1", RestParser.parseJsonRest(
+                "{\"subscribedOffers\":[{\"status\":\"active\",\"isOnDemandRefillApplicable\":true,"
+                        + "\"pack\":[{\"type\":\"data\",\"balanceAttributeReference\":\"dataGrant\","
+                        + "\"allocated\":\"2.097152E6\",\"used\":\"1.048576E6\"}]}]}"));
+        eq("offers: kein Daten-Pack", null, RestParser.parseJsonRest(
+                "{\"subscribedOffers\":[{\"pack\":[{\"type\":\"voice\",\"allocated\":\"100\",\"used\":\"0\"}]}]}"));
+        eq("offers: inaktives zuerst, aktives gewinnt", "1.5", RestParser.parseJsonRest(
+                "{\"subscribedOffers\":[{\"status\":\"inactive\",\"isOnDemandRefillApplicable\":false,"
+                        + "\"pack\":[{\"type\":\"data\",\"allocated\":\"1048576\",\"used\":\"0\",\"unit\":\"kilobytes\"}]},"
+                        + "{\"status\":\"active\",\"isOnDemandRefillApplicable\":true,"
+                        + "\"pack\":[{\"type\":\"data\",\"allocated\":\"2048\",\"used\":\"512\",\"unit\":\"megabytes\"}]}]}"));
 
         // Deutsche Zahlen: Punkt gruppiert, Komma ist dezimal
         eq("Tausender + Komma", "1234.5", RestParser.parseRest("Noch 1.234,5 GB von 50 GB"));

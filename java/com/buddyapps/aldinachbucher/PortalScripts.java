@@ -74,7 +74,7 @@ final class PortalScripts {
             // von einem anderen Zähler oder der Roaming-Karte.
             + "rest=chooseRest();"
             + "var hit=null;var cands=[];"
-            + "if(!otp&&rest!==null&&(__FORCE__||rest<1.0)){"
+            + "if(!otp&&rest!==null&&(__FORCE__||rest<=1.0)){"
             + "for(var k=0;k<docs.length&&!hit;k++){"
             + "var els=docs[k].querySelectorAll('*');"
             + "for(var j=0;j<els.length;j++){"

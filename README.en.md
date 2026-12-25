@@ -24,7 +24,7 @@ With "Unendlich nachbuchen", ALDI TALK gives you unlimited free 1 GB top-ups –
 | Part | Job |
 | --- | --- |
 | `MainActivity` | UI: remaining volume, network values, login fields, switch |
-| `MonitorService` | foreground service: hidden WebView on the customer portal, checks every 2–15 minutes (less often with the screen off) and books when needed |
+| `MonitorService` | foreground service: hidden WebView on the customer portal, checks the remaining volume via the light API (every 30–60 s near 1 GB, otherwise every 2–30 minutes; immediately on mobile data traffic), loads the portal page only to book and unloads it afterwards |
 
 Login and booking run through JavaScript in the WebView: form fields are filled with real input events, buttons are pressed with a full pointer event chain – the way a finger would. The confirmation code comes from the SMS notification.
 

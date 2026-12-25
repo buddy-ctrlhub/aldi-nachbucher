@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.TrafficStats;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -56,6 +57,9 @@ public class MonitorService extends Service {
     // Einmal-Klick über die Schwelle (nur fürs API-Mitschneiden), nie auf etwas Bezahltes.
     private boolean forceClick;
     private long clickAt;
+    private long lastTrafficBytes = -1;
+    private long apiFailAt;
+    private boolean portalOpen;
     private volatile boolean alive = true;
     private volatile boolean apiBusy;
     private volatile boolean booking;
@@ -209,7 +213,7 @@ public class MonitorService extends Service {
                         continue;
                     }
                     boolean interesting = !"GET".equals(m)
-                            || Pattern.compile("api|rest|service|volume|usage|credit|verbrauch|daten|home",
+                            || Pattern.compile("api|rest|service|volume|usage|credit|verbrauch|daten|home|offers",
                                     Pattern.CASE_INSENSITIVE).matcher(path).find();
                     if (!interesting) continue;
                     if (COST_HINT.matcher(u + " " + b).find()) {
@@ -258,10 +262,10 @@ public class MonitorService extends Service {
                         boolean isGet = "GET".equals(m);
                         if (!resp) {
                             if (isGet && ApiBooking.isRestUrl(u)) {
-                                // Leichten Volumen-Endpunkt merken (caseApi bevorzugt).
+                                // Leichter Volumen-Endpunkt merken (offers vor caseApi).
                                 String prev = logPrefs.getString("capturedRest", null);
-                                boolean prevCase = prev != null && prev.contains("/caseApi");
-                                if (callPath.contains("caseApi") ? !prevCase : prev == null) {
+                                boolean prevOffers = prev != null && prev.contains("/offers");
+                                if (callPath.contains("/offers") ? !prevOffers : prev == null) {
                                     logPrefs.edit().putString("capturedRest", o.toString())
                                             .putString("captured", o.toString()).apply();
                                 }
@@ -320,6 +324,7 @@ public class MonitorService extends Service {
         handler = new Handler(Looper.getMainLooper());
         logPrefs = getSharedPreferences("log", MODE_PRIVATE);
         loadApiLog();
+        handler.postDelayed(trafficWatch, CheckTiming.WATCH_MS);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,
                 getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW));
@@ -357,6 +362,27 @@ public class MonitorService extends Service {
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView view, android.webkit.WebResourceRequest request) {
+                try {
+                    String u = request.getUrl() == null ? null : request.getUrl().toString();
+                    if (u != null && "GET".equalsIgnoreCase(request.getMethod())
+                            && ApiBooking.isRestUrl(u) && u.contains("/offers")) {
+                        String prev = logPrefs.getString("capturedRest", null);
+                        if (prev == null || !prev.contains(u)) {
+                            org.json.JSONObject o = new org.json.JSONObject();
+                            o.put("m", "GET");
+                            o.put("u", u);
+                            logPrefs.edit().putString("capturedRest", o.toString())
+                                    .putString("captured", o.toString()).apply();
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                return null;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url == null || url.startsWith("about:blank")) return;
@@ -401,12 +427,41 @@ public class MonitorService extends Service {
         }
     };
 
+    // Sobald über Mobilfunk Daten fließen, kann die 1-GB-Schwelle jederzeit
+    // erreicht sein: dann den kleinen API-Wert sofort statt erst in Minuten holen.
+    private final Runnable trafficWatch = new Runnable() {
+        @Override
+        public void run() {
+            if (!alive) return;
+            long rx = TrafficStats.getMobileRxBytes();
+            long tx = TrafficStats.getMobileTxBytes();
+            boolean supported = rx >= 0 || tx >= 0;
+            long total = (rx < 0 ? 0 : rx) + (tx < 0 ? 0 : tx);
+            if (!supported) {
+                lastTrafficBytes = -1;
+            } else if (lastTrafficBytes < 0) {
+                lastTrafficBytes = total;
+            } else if (CheckTiming.trafficFlowed(lastTrafficBytes, total)) {
+                lastTrafficBytes = total;
+                if (!booking && !apiBusy && !forceClick && !portalOpen
+                        && loadStartedAt == 0
+                        && System.currentTimeMillis() - apiFailAt > 60_000L
+                        && logPrefs.getBoolean("apiRest", true)
+                        && capturedApiUrl() != null) {
+                    checkViaApi(true);
+                }
+            }
+            handler.postDelayed(this, CheckTiming.WATCH_MS);
+        }
+    };
+
     private void scheduleTick(long delay) {
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, delay);
     }
 
     private void loadPortal() {
+        portalOpen = true;
         loadStartedAt = System.currentTimeMillis();
         web.loadUrl(PORTAL);
         scheduleTick(portalDelay());
@@ -414,51 +469,58 @@ public class MonitorService extends Service {
 
     // Portalseite so selten wie möglich laden (sie kostet Daten und CPU).
     private long portalDelay() {
-        if (logPrefs.getBoolean("fastCheck", false)) return 5 * 60 * 1000L;
         try {
             String r = logPrefs.getString("rest", null);
             if (r != null && Double.parseDouble(r) < 1.2) return 2 * 60 * 1000L;
         } catch (Exception ignored) {
         }
+        if (logPrefs.getBoolean("fastCheck", false)) return 5 * 60 * 1000L;
         return INTERVAL_MS;
     }
 
     // Leichte API-Prüfung: winziges JSON statt kompletter Portalseite.
     private long apiDelay(double rest) {
-        if (logPrefs.getBoolean("fastCheck", false)) return 5 * 60 * 1000L;
         android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
         boolean interactive = pm != null && pm.isInteractive();
-        if (rest < 1.2) return 2 * 60 * 1000L;
-        if (rest < 2.0) return interactive ? 5 * 60 * 1000L : 10 * 60 * 1000L;
-        return interactive ? 15 * 60 * 1000L : 30 * 60 * 1000L;
+        return CheckTiming.apiDelayMs(rest, interactive,
+                logPrefs.getBoolean("fastCheck", false));
     }
 
     private void checkViaApi() {
+        checkViaApi(false);
+    }
+
+    private void checkViaApi(boolean quiet) {
         if (!logPrefs.getBoolean("apiRest", true) || capturedApiUrl() == null) {
-            loadPortal();
+            if (!quiet) loadPortal();
             return;
         }
         fetchRestViaApi(rest -> {
             if (rest == null) {
-                loadPortal();
+                apiFailAt = System.currentTimeMillis();
+                if (!quiet) loadPortal();
                 return;
             }
+            apiFailAt = 0;
             double v;
             try {
                 v = Double.parseDouble(rest);
             } catch (Exception e) {
-                loadPortal();
+                if (!quiet) loadPortal();
                 return;
             }
+            boolean changed = !rest.equals(logPrefs.getString("rest", null));
             logPrefs.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
-            saveRest(rest);
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
-                    .notify(NOTIF_ID, notification("Rest: " + rest.replace('.', ',') + " GB"));
-            if (v < 1.0) {
+            if (changed) {
+                saveRest(rest);
+                ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                        .notify(NOTIF_ID, notification("Rest: " + rest.replace('.', ',') + " GB"));
+            }
+            if (v <= 1.0) {
                 if (clickAt > 0 && System.currentTimeMillis() - clickAt < 2 * 60 * 1000L) {
                     // Direkt nach dem Klick erst der Buchung Zeit geben - nicht
                     // die Portalseite neu laden und ein zweites Mal klicken.
-                    log(String.format(java.util.Locale.GERMANY,
+                    if (!quiet) log(String.format(java.util.Locale.GERMANY,
                             "Rest per API: %.2f GB – Buchung wird noch verarbeitet", v));
                     scheduleTick(30 * 1000L);
                 } else {
@@ -467,7 +529,7 @@ public class MonitorService extends Service {
                     loadPortal();
                 }
             } else {
-                log(String.format(java.util.Locale.GERMANY,
+                if (changed) log(String.format(java.util.Locale.GERMANY,
                         "Rest per API: %.2f GB – noch genug übrig", v));
                 scheduleTick(apiDelay(v));
                 if (clickAt > 0 && System.currentTimeMillis() - clickAt < 5 * 60 * 1000L) {
@@ -726,6 +788,7 @@ public class MonitorService extends Service {
     // Nach der Prüfung die schwere Portalseite entladen, damit im Hintergrund
     // keine Skripte, Karussells oder Animationen weiterlaufen (Akku/CPU).
     private void stopPortalPage() {
+        portalOpen = false;
         if (web == null) return;
         try {
             web.stopLoading();
@@ -834,7 +897,7 @@ public class MonitorService extends Service {
                                 log("Einmal-Klick: Knopf-Texte " + c.substring(0, Math.min(260, c.length())));
                             }
                         }
-                        if (value < 1.0) log("Unter 1 GB – Nachbuchen-Knopf noch nicht gefunden, neuer Versuch");
+                        if (value <= 1.0) log("Unter 1 GB – Nachbuchen-Knopf noch nicht gefunden, neuer Versuch");
                         else log(String.format(java.util.Locale.GERMANY, "Rest: %.2f GB – noch genug übrig", value));
                         // Fertig geprüft: schwere Portalseite wieder entladen.
                         stopPortalPage();

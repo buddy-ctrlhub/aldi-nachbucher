@@ -130,10 +130,93 @@ public final class RestParser {
     public static String parseJsonRest(String json) {
         if (json == null) return null;
         try {
-            return walkJson(new Json(json).root(), "", 0);
+            Object root = new Json(json).root();
+            String offers = offersRest(root, 0);
+            if (offers != null) return offers;
+            return walkJson(root, "", 0);
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // ALDI-Offers-Antwort: pack[] mit allocated/used in Kilobyte; der
+    // EU-Grant (dataGrantAmountFUP) zählt nicht zum Inland-Volumen.
+    private static String offersRest(Object node, int depth) {
+        if (depth > MAX_DEPTH) return null;
+        if (node instanceof Map) {
+            Map<?, ?> m = (Map<?, ?>) node;
+            Object so = m.get("subscribedOffers");
+            if (so instanceof List) {
+                String hit = fromOffers((List<?>) so);
+                if (hit != null) return hit;
+            }
+            for (Object v : m.values()) {
+                String hit = offersRest(v, depth + 1);
+                if (hit != null) return hit;
+            }
+        } else if (node instanceof List) {
+            for (Object v : (List<?>) node) {
+                String hit = offersRest(v, depth + 1);
+                if (hit != null) return hit;
+            }
+        }
+        return null;
+    }
+
+    private static String fromOffers(List<?> offers) {
+        String first = null;
+        for (Object o : offers) {
+            if (!(o instanceof Map)) continue;
+            Map<?, ?> offer = (Map<?, ?>) o;
+            String gb = packRest(offer);
+            if (gb == null) continue;
+            if ("active".equals(String.valueOf(offer.get("status")))
+                    && Boolean.TRUE.equals(offer.get("isOnDemandRefillApplicable"))) {
+                return gb;
+            }
+            if (first == null) first = gb;
+        }
+        return first;
+    }
+
+    private static String packRest(Map<?, ?> offer) {
+        Object packs = offer.get("pack");
+        if (!(packs instanceof List)) return null;
+        for (Object p : (List<?>) packs) {
+            if (!(p instanceof Map)) continue;
+            Map<?, ?> pack = (Map<?, ?>) p;
+            if (!"data".equals(pack.get("type"))) continue;
+            if ("dataGrantAmountFUP".equals(pack.get("balanceAttributeReference"))) continue;
+            Double alloc = number(pack.get("allocated"));
+            Double used = number(pack.get("used"));
+            if (alloc == null || used == null) continue;
+            Object unit = pack.get("unit");
+            double div = unitDivisor(unit == null ? "kilobytes" : String.valueOf(unit));
+            double gb = (alloc - used) / div;
+            if (gb < 0 || Double.isNaN(gb) || Double.isInfinite(gb)) continue;
+            String out = normalizeRest(String.format(Locale.US, "%.5f", gb));
+            if (out != null) return out;
+        }
+        return null;
+    }
+
+    private static Double number(Object v) {
+        if (v instanceof Number) return ((Number) v).doubleValue();
+        if (v instanceof String) {
+            try {
+                return Double.valueOf(((String) v).trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static double unitDivisor(String unit) {
+        String u = unit.trim().toLowerCase(Locale.ROOT);
+        if (u.equals("gigabytes") || u.equals("gigabyte") || u.equals("gb") || u.equals("gib")) return 1;
+        if (u.equals("megabytes") || u.equals("megabyte") || u.equals("mb") || u.equals("mib")) return 1024;
+        if (u.equals("bytes") || u.equals("byte") || u.equals("b")) return 1024d * 1024d * 1024d;
+        return 1024d * 1024d;
     }
 
     // Zerlegt camelCase/snake_case in Wörter: "remainingVolumeMb" -> [remaining, volume, mb].
