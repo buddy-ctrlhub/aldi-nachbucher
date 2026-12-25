@@ -56,27 +56,28 @@
   a { color:var(--blue); }
   @media (max-width:760px){ .hero{grid-template-columns:1fr;} }
 
-.topnav { display:flex; gap:18px; padding:14px 0; flex-wrap:wrap; }
-.topnav a { color:var(--blue); text-decoration:none; font-weight:700; }
-.topnav a:hover { text-decoration:underline; }
+.topnav { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+.topnav a { color:rgba(255,255,255,.82); text-decoration:none; font-weight:700; font-size:14px; padding:6px 0; border-bottom:2px solid transparent; }
+.topnav a:hover { color:#fff; }
+.topnav a[aria-current="page"] { color:#fff; border-bottom-color:var(--orange); }
+@media (max-width:760px){ .topbar .wrap{flex-wrap:wrap; gap:12px;} .topnav{order:3; width:100%;} }
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="wrap">
-    <div class="brand">ALDI<b>-</b>Nachbucher</div>
-    <a class="btn" style="background:#fff;color:var(--blue);" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">Download</a>
-  </div>
-</header>
-<div class="wrap">
-
-  <nav class="topnav" aria-label="Seiten">
+    <a class="brand" href="index.html" style="color:#fff;text-decoration:none;">ALDI<b>-</b>Nachbucher</a>
+    <nav class="topnav" aria-label="Seiten">
     <a href="index.html">Start</a>
     <a href="funktionen.html">Funktionen</a>
     <a href="update.html">Update</a>
     <a href="installieren.html">Installieren</a>
-    <a href="datenschutz.html">Datenschutz</a>
+    <a href="datenschutz.html" aria-current="page">Datenschutz</a>
   </nav>
+    <a class="btn" style="background:#fff;color:var(--blue);" href="https://github.com/buddy-ctrlhub/aldi-nachbucher/releases/latest/download/aldi-nachbucher.apk">Download</a>
+  </div>
+</header>
+<div class="wrap">
 
 <main>
   <section>
