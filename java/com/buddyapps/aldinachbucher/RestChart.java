@@ -88,16 +88,18 @@ public class RestChart extends View {
             c.drawLine(padX, y, w - padX, y, grid);
         }
 
-        float max = 2f;
+        float scaleMax = 2f;
+        float max = values[0];
         float min = values[0];
         for (float v : values) {
+            scaleMax = Math.max(scaleMax, v);
             max = Math.max(max, v);
             min = Math.min(min, v);
         }
         Path path = new Path();
         for (int i = 0; i < values.length; i++) {
             float x = padX + plotW * i / (values.length - 1f);
-            float y = top + plotH - (plotH * values[i] / max);
+            float y = top + plotH - (plotH * values[i] / scaleMax);
             if (i == 0) path.moveTo(x, y);
             else path.lineTo(x, y);
         }
