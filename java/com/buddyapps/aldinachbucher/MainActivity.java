@@ -967,14 +967,43 @@ public class MainActivity extends Activity {
         head.addView(close);
         sheet.addView(head, headParams);
 
+        final ScrollView sc = new ScrollView(this);
+        sc.setFillViewport(false);
+        sc.setClipToPadding(false);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(0, 0, 0, dp(4));
 
+        final int screenW = getResources().getDisplayMetrics().widthPixels;
+        final int screenH = getResources().getDisplayMetrics().heightPixels;
+        // Das Blatt bleibt so hoch wie sein Inhalt (höchstens 90 % des Bildschirms)
+        // und passt sich beim Auf- und Zuklappen an.
+        final Runnable resize = () -> {
+            box.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, screenW - dp(40)),
+                            View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int chrome = dp(10) + dp(4) + dp(8) + dp(48) + dp(2) + dp(12) + dp(1)
+                    + dp(10) + dp(52) + dp(18) + dp(8);
+            int desired = chrome + box.getMeasuredHeight();
+            android.view.Window win = d.getWindow();
+            if (win != null) {
+                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                        Math.min(desired, (int) (screenH * 0.9f)));
+            }
+        };
+
+        final Runnable openPortal = () -> {
+            manualPortal = true;
+            d.dismiss();
+            web.loadUrl(MonitorService.PORTAL);
+            showLogin(true);
+        };
+
         // Allgemein
         addSection(box, "Allgemein");
         LinearLayout general = group();
-        addSwitch(general, "auto", "Automatisch prüfen & nachbuchen", null, true);
+        addSwitch(general, "auto", "Automatisch prüfen & nachbuchen",
+                "Unter 1 GB gratis +1 GB nachbuchen", true);
         divider(general);
         addSwitch(general, "fastCheck", "Schneller prüfen", "Alle 5 Minuten statt 15", false);
         box.addView(general, matchWrap(dp(2)));
@@ -991,6 +1020,8 @@ public class MainActivity extends Activity {
                 d.dismiss();
                 showSettings();
             });
+            divider(account);
+            addAction(account, "Portal manuell öffnen", "ALDI-Seite direkt anzeigen", "›", MUTED, openPortal);
             box.addView(account, matchWrap(dp(2)));
             statusValue = statusLine(statusText);
             box.addView(statusValue, matchWrap(dp(2)));
@@ -1059,6 +1090,9 @@ public class MainActivity extends Activity {
             box.addView(loginCard, matchWrap(dp(2)));
             statusValue = statusLine(statusText);
             box.addView(statusValue, matchWrap(dp(2)));
+            LinearLayout account = group();
+            addAction(account, "Portal manuell öffnen", "ALDI-Seite direkt anzeigen", "›", MUTED, openPortal);
+            box.addView(account, matchWrap(dp(8)));
         }
 
         // Berechtigungen
@@ -1094,8 +1128,13 @@ public class MainActivity extends Activity {
                 this::showHelpDialog);
         box.addView(permissions, matchWrap(dp(2)));
 
+        // Alles Technische bleibt zugeklappt, bis man es braucht.
+        final LinearLayout extra = new LinearLayout(this);
+        extra.setOrientation(LinearLayout.VERTICAL);
+        extra.setVisibility(View.GONE);
+
         // API-Mitschnitt
-        addSection(box, "API-Mitschnitt");
+        addSection(extra, "API-Mitschnitt");
         captureValue = new TextView(this);
         captureValue.setTextSize(12);
         captureValue.setTextColor(INK);
@@ -1103,7 +1142,7 @@ public class MainActivity extends Activity {
         captureValue.setLineSpacing(0, 1.35f);
         captureValue.setPadding(dp(12), dp(12), dp(12), dp(12));
         captureValue.setBackground(rounded(SURFACE, 12, true));
-        box.addView(captureValue, matchWrap(0));
+        extra.addView(captureValue, matchWrap(0));
         showCaptures();
         TextView apiHint = new TextView(this);
         apiHint.setText("Nach einem Gratis-Klick merkt sich die App den Buchungsaufruf. "
@@ -1112,17 +1151,17 @@ public class MainActivity extends Activity {
         apiHint.setTextColor(MUTED);
         apiHint.setLineSpacing(0, 1.3f);
         apiHint.setPadding(dp(4), dp(8), dp(4), dp(4));
-        box.addView(apiHint);
+        extra.addView(apiHint);
         LinearLayout api = group();
         addAction(api, "API-Log in Zwischenablage", null, "›", MUTED, this::copyApiLog);
         divider(api);
         addAction(api, "API-Log teilen", null, "›", MUTED, this::shareApiLog);
         divider(api);
         addAction(api, "API-Log löschen", null, "›", DANGER, this::deleteApiLog);
-        box.addView(api, matchWrap(dp(2)));
+        extra.addView(api, matchWrap(dp(2)));
 
         // Protokoll
-        addSection(box, "Protokoll");
+        addSection(extra, "Protokoll");
         logValue = new TextView(this);
         logValue.setTextSize(11);
         logValue.setTextColor(MUTED);
@@ -1132,40 +1171,70 @@ public class MainActivity extends Activity {
         logValue.setBackground(rounded(SURFACE, 12, true));
         String log = prefs.getString("history", prefs.getString("last", ""));
         logValue.setText(log.isEmpty() ? "Noch keine Einträge." : log);
-        box.addView(logValue, matchWrap(0));
+        extra.addView(logValue, matchWrap(0));
         LinearLayout protocol = group();
-        LinearLayout.LayoutParams protocolParams = matchWrap(dp(8));
         addAction(protocol, "Log leeren", null, "›", MUTED, () -> {
             prefs.edit().putString("history", "").putString("last", "").apply();
             if (logValue != null) logValue.setText("Noch keine Einträge.");
         });
-        divider(protocol);
-        addAction(protocol, "Portal manuell öffnen", "ALDI-Seite direkt anzeigen", "›", MUTED, () -> {
-            manualPortal = true;
-            d.dismiss();
-            web.loadUrl(MonitorService.PORTAL);
-            showLogin(true);
-        });
-        box.addView(protocol, protocolParams);
+        extra.addView(protocol, matchWrap(dp(8)));
 
         // Erweitert
-        addSection(box, "Erweitert");
+        addSection(extra, "Erweitert");
         LinearLayout advanced = group();
         addSwitch(advanced, "apiRest", "Volumen direkt aus der API lesen", "Spart die schwere Portalseite", true);
         divider(advanced);
-        addSwitch(advanced, "recorder", "API-Mitschreiber aktiv", "Für die Auswertung", true);
+        addSwitch(advanced, "recorder", "API-Mitschnitt aktiv", "Aufrufe für die Auswertung speichern", true);
         divider(advanced);
-        addSwitch(advanced, "notifAction", "Knopf „Jetzt prüfen“ in der Benachrichtigung", null, true);
-        box.addView(advanced, matchWrap(dp(2)));
+        addSwitch(advanced, "notifAction", "Knopf „Jetzt prüfen“ anzeigen",
+                "Schnellzugriff in der Benachrichtigung", true);
+        extra.addView(advanced, matchWrap(dp(2)));
 
-        ScrollView sc = new ScrollView(this);
-        sc.setFillViewport(false);
-        sc.setClipToPadding(false);
+        // Aufklapper über dem technischen Teil.
+        final boolean[] extraOpen = {false};
+        final Runnable[] toggleMore = new Runnable[1];
+        LinearLayout moreCard = group();
+        TextView moreArrow = addAction(moreCard, "Diagnose & Fortgeschritten",
+                "API-Mitschnitt, Protokoll und weitere Schalter", "›", MUTED,
+                () -> toggleMore[0].run());
+        final View moreRow = (View) moreArrow.getParent();
+        toggleMore[0] = () -> {
+            extraOpen[0] = !extraOpen[0];
+            boolean open = extraOpen[0];
+            extra.setVisibility(open ? View.VISIBLE : View.GONE);
+            if (motionEnabled()) {
+                moreArrow.animate().rotation(open ? 90f : 0f).setDuration(160).start();
+            } else {
+                moreArrow.setRotation(open ? 90f : 0f);
+            }
+            moreRow.setContentDescription("Diagnose & Fortgeschritten, "
+                    + (open ? "ausgeklappt – zum Zuklappen antippen" : "eingeklappt – zum Aufklappen antippen"));
+            resize.run();
+            if (open) {
+                sc.post(() -> {
+                    int y = Math.max(0, moreCard.getTop() - dp(6));
+                    if (motionEnabled()) sc.smoothScrollTo(0, y);
+                    else sc.scrollTo(0, y);
+                });
+            }
+        };
+        moreRow.setContentDescription("Diagnose & Fortgeschritten, eingeklappt – zum Aufklappen antippen");
+        box.addView(moreCard, matchWrap(dp(18)));
+        box.addView(extra, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         sc.addView(box);
         LinearLayout.LayoutParams scParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         scParams.topMargin = dp(2);
         sheet.addView(sc, scParams);
+
+        View footLine = new View(this);
+        footLine.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams footLineParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        footLineParams.topMargin = dp(12);
+        sheet.addView(footLine, footLineParams);
 
         Button done = new Button(this);
         done.setText("Fertig");
@@ -1181,18 +1250,17 @@ public class MainActivity extends Activity {
                 rounded(BLUE, 16, false), null));
         pressFeedback(done);
         done.setOnClickListener(v -> d.dismiss());
-        sheet.addView(done, matchWrap(dp(12)));
+        sheet.addView(done, matchWrap(dp(10)));
 
         d.setContentView(sheet, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         android.view.Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-            int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.9f);
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, h);
             w.setGravity(Gravity.BOTTOM);
             w.setDimAmount(0.45f);
         }
+        resize.run();
         d.setOnDismissListener(x -> {
             // Keine Verweise auf das geschlossene Blatt behalten.
             statusValue = null;
