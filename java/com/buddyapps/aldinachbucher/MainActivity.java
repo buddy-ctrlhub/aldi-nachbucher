@@ -1002,8 +1002,7 @@ public class MainActivity extends Activity {
         // Allgemein
         addSection(box, "Allgemein");
         LinearLayout general = group();
-        addSwitch(general, "auto", "Automatisch prüfen & nachbuchen",
-                "Unter 1 GB gratis +1 GB nachbuchen", true);
+        addSwitch(general, "auto", "Automatisch prüfen & nachbuchen", null, true);
         divider(general);
         addSwitch(general, "fastCheck", "Schneller prüfen", "Alle 5 Minuten statt 15", false);
         box.addView(general, matchWrap(dp(2)));
@@ -1023,8 +1022,6 @@ public class MainActivity extends Activity {
             divider(account);
             addAction(account, "Portal manuell öffnen", "ALDI-Seite direkt anzeigen", "›", MUTED, openPortal);
             box.addView(account, matchWrap(dp(2)));
-            statusValue = statusLine(statusText);
-            box.addView(statusValue, matchWrap(dp(2)));
         } else {
             LinearLayout loginCard = new LinearLayout(this);
             loginCard.setOrientation(LinearLayout.VERTICAL);
@@ -1321,7 +1318,7 @@ public class MainActivity extends Activity {
 
     private void addSection(LinearLayout box, String title) {
         TextView t = label(title.toUpperCase(Locale.GERMANY), ORANGE_INK);
-        t.setPadding(dp(4), dp(18), dp(4), dp(6));
+        t.setPadding(dp(4), dp(12), dp(4), dp(6));
         box.addView(t);
     }
 
@@ -1330,8 +1327,8 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(56));
-        row.setPadding(0, dp(6), 0, dp(6));
+        row.setMinimumHeight(dp(50));
+        row.setPadding(0, dp(4), 0, dp(4));
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);
@@ -1375,8 +1372,8 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(56));
-        row.setPadding(0, dp(6), 0, dp(6));
+        row.setMinimumHeight(dp(50));
+        row.setPadding(0, dp(4), 0, dp(4));
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);
