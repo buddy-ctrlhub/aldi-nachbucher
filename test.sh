@@ -15,8 +15,9 @@ javac -classpath "$JAR" -d "$OUT" \
   "$P/java/com/buddyapps/aldinachbucher/SmsNotifyListener.java" \
   "$P/java/com/buddyapps/aldinachbucher/JsString.java" \
   "$P/java/com/buddyapps/aldinachbucher/ApiBooking.java" \
+  "$P/java/com/buddyapps/aldinachbucher/Updater.java" \
   "$P/test/RestParserTest.java" "$P/test/SmsNotifyTest.java" "$P/test/JsStringTest.java" \
-  "$P/test/ApiBookingTest.java"
+  "$P/test/ApiBookingTest.java" "$P/test/UpdaterTest.java"
 # org.json steckt in android.jar, nur die Klassen brauchen wir daraus - das Gerät nicht.
 # Windows-Shells (Git Bash/MSYS) brauchen ';' als Klassenpfad-Trenner.
 case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) SEP=';';; *) SEP=':';; esac
@@ -24,6 +25,7 @@ java -classpath "$OUT$SEP$JAR" RestParserTest
 java -classpath "$OUT$SEP$JAR" com.buddyapps.aldinachbucher.SmsNotifyTest
 java -classpath "$OUT$SEP$JAR" com.buddyapps.aldinachbucher.JsStringTest
 java -classpath "$OUT$SEP$JAR" com.buddyapps.aldinachbucher.ApiBookingTest
+java -classpath "$OUT$SEP$JAR" com.buddyapps.aldinachbucher.UpdaterTest
 
 # Sicherheitsnetz (alaa): Rufnummer/Passwort dürfen nie in Prefs geschrieben werden.
 if grep -RInE 'put(String|Long)\([[:space:]]*"(password|passwort|pw|loginPw|loginNum|num)"' "$P/java"; then

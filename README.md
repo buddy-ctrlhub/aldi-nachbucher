@@ -23,6 +23,10 @@ Bei „Unendlich nachbuchen" gibt dir ALDI TALK unbegrenzt oft 1 GB gratis – a
 - **Hintergrunddienst** mit Autostart nach einem Neustart
 - **Hilfe bei Android-Blockaden**: Anleitung mit Direktsprung in die App-Info (Xiaomi, HyperOS, Play Protect)
 
+## Updates
+
+Die App prüft höchstens alle 6 Stunden (und auf Knopfdruck in den Einstellungen unter „Nach Updates suchen“) das neueste GitHub-Release. Gibt es eine neue Version, lädt sie das APK in den Cache und öffnet direkt den Android-Installer – ein Tipp auf „Aktualisieren“ genügt. Einmalig muss Android dafür „Aus dieser Quelle zulassen“ erlauben; danach läuft es automatisch weiter.
+
 ## Wie es gebaut ist
 
 | Baustein | Aufgabe |
@@ -45,7 +49,7 @@ Anmeldung und Nachbuchen laufen über JavaScript in der WebView: Formularfelder 
 
 ## Datenschutz
 
-Alles bleibt auf dem Gerät: kein Konto bei uns, kein Tracking, keine Analyse. Rufnummer und Passwort werden nur während der Anmeldung im Speicher gehalten und nie gespeichert oder protokolliert. Die App steht in keiner Verbindung zu ALDI oder ALDI TALK – sie nutzt nur das offizielle Kundenportal, in das du dich selbst anmeldest.
+Alles bleibt auf dem Gerät: kein Konto bei uns, kein Tracking, keine Analyse. Die Update-Prüfung fragt höchstens alle 6 Stunden `api.github.com` nach dem neuesten Release; das APK kommt nur von GitHub. Rufnummer und Passwort werden nur während der Anmeldung im Speicher gehalten und nie gespeichert oder protokolliert. Die App steht in keiner Verbindung zu ALDI oder ALDI TALK – sie nutzt nur das offizielle Kundenportal, in das du dich selbst anmeldest.
 
 ## Selbst bauen
 
@@ -57,7 +61,7 @@ Am einfachsten mit den Skripten im Repo: `./build-fdroid.sh` erzeugt `build/app-
 4. Dexen: `d8 --min-api 26 --lib android.jar --output dex $(find classes -name '*.class')`
 5. `classes.dex` in `base.apk` packen und mit `apksigner` signieren
 
-`app.properties` enthält `versionCode`, `versionName` und `minSdk`.
+`app.properties` enthält `versionCode`, `versionName` und `minSdk`. Für ein neues Update: Version in `app.properties` anheben, committen, dann `./release.sh` – testet, baut, pusht und veröffentlicht das Release mit `aldi-nachbucher.apk`.
 
 ## Lizenz
 

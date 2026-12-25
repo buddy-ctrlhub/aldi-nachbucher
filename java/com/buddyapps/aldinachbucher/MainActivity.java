@@ -431,6 +431,7 @@ public class MainActivity extends Activity {
         container.addView(overlay, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(container);
+        Updater.check(this);
 
         // Predictive Back (Android 13+): die Zurück-Geste läuft am deprecated
         // onBackPressed vorbei, darum hier explizit registrieren.
@@ -736,6 +737,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        Updater.resume(this);
         updateChip();
         refreshNotificationAccess();
         if (prefs.getBoolean("askedAccess", false) && !SmsNotifyListener.enabled(this)) {
@@ -1005,6 +1007,14 @@ public class MainActivity extends Activity {
         addSwitch(general, "auto", "Automatisch prüfen & nachbuchen", null, true);
         divider(general);
         addSwitch(general, "fastCheck", "Schneller prüfen", "Alle 5 Minuten statt 15", false);
+        divider(general);
+        String ver = "";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        addAction(general, "Nach Updates suchen", "Version " + (ver == null ? "" : ver),
+                "›", MUTED, () -> Updater.checkNow(this));
         box.addView(general, matchWrap(dp(2)));
 
         // Konto
