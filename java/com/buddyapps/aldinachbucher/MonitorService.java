@@ -901,6 +901,8 @@ public class MonitorService extends Service {
                         else log(String.format(java.util.Locale.GERMANY, "Rest: %.2f GB – noch genug übrig", value));
                         // Fertig geprüft: schwere Portalseite wieder entladen.
                         stopPortalPage();
+                        // Mit dem frischen Restwert weiterplanen (nahe 1 GB alle 30-60 s).
+                        scheduleTick(apiDelay(value));
                     }
                 } else if (!needsLogin) {
                     if (checkTries++ < 10) {
