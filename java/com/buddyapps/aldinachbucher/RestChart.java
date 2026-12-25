@@ -4,11 +4,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Typeface;
 import android.view.View;
 
 /**
- * Kleine Verlaufs-Kurve des Restvolumens (aus dem Offline-Verlauf der App)
- * auf der blauen Restvolumen-Karte: helle Schrift, orange Linie.
+ * Ruhige Verlaufs-Kurve des Restvolumens auf der blauen Karte:
+ * orange Linie, dezente Hilfslinien, darunter nur Minimum, Maximum und Startdatum.
  */
 public class RestChart extends View {
 
@@ -18,7 +19,6 @@ public class RestChart extends View {
     private final float density;
     private float[] values = new float[0];
     private long firstAt;
-    private long lastAt;
 
     public RestChart(Context c) {
         super(c);
@@ -29,16 +29,16 @@ public class RestChart extends View {
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
-        grid.setColor(0x33FFFFFF);
-        grid.setStrokeWidth(1.5f * density);
-        text.setColor(0xCCFFFFFF);
-        text.setTextSize(11 * density);
+        grid.setColor(0x26FFFFFF);
+        grid.setStrokeWidth(1f * density);
+        text.setColor(0xD9FFFFFF);
+        text.setTextSize(11.5f * density);
+        text.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
     }
 
     // Format: "zeit:rest;zeit:rest;…"
     void setHistory(String hist) {
         firstAt = 0;
-        lastAt = 0;
         if (hist == null || hist.isEmpty()) {
             values = new float[0];
             invalidate();
@@ -57,35 +57,43 @@ public class RestChart extends View {
                 if (!Float.isFinite(val) || val < 0f || val > 5f) continue;
                 v[n++] = val;
                 if (firstAt == 0) firstAt = at;
-                lastAt = at;
             } catch (Exception ignored) {
             }
         }
-        values = java.util.Arrays.copyOf(v, n);
-        invalidate();
+        float[] next = java.util.Arrays.copyOf(v, n);
+        if (!java.util.Arrays.equals(next, values)) {
+            values = next;
+            invalidate();
+        }
     }
 
     @Override
     protected void onDraw(Canvas c) {
         super.onDraw(c);
         int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
         float padX = 2f * density;
-        // Oben und unten Platz für die Beschriftung lassen, damit die Linie
-        // nicht durch den Text läuft.
-        float top = 22f * density;
-        float plotH = Math.max(1f, h - top - 22f * density);
+        float top = 8f * density;
+        float plotH = Math.max(1f, h - 8f * density - 24f * density);
         float plotW = Math.max(1f, w - 2f * padX);
+
+        if (values.length < 2) {
+            float y = 8f * density + plotH / 2f + 4f * density;
+            c.drawText("Noch kein Verlauf", padX, y, text);
+            return;
+        }
+
         for (int i = 1; i <= 3; i++) {
             float y = top + plotH * i / 4f;
             c.drawLine(padX, y, w - padX, y, grid);
         }
-        if (values.length < 2) {
-            c.drawText("Noch kein Verlauf", padX, top + plotH / 2f + 4f * density, text);
-            return;
-        }
-        c.drawText("Verlauf", padX, 14f * density, text);
+
         float max = 2f;
-        for (float v : values) max = Math.max(max, v);
+        float min = values[0];
+        for (float v : values) {
+            max = Math.max(max, v);
+            min = Math.min(min, v);
+        }
         Path path = new Path();
         for (int i = 0; i < values.length; i++) {
             float x = padX + plotW * i / (values.length - 1f);
@@ -94,14 +102,13 @@ public class RestChart extends View {
             else path.lineTo(x, y);
         }
         c.drawPath(path, line);
-        float min = values[0];
-        for (float v : values) min = Math.min(min, v);
-        // Min/Max und seit wann: sonst ist der Verlauf nur Deko.
+
         String since = firstAt > 0
                 ? " · seit " + new java.text.SimpleDateFormat("dd.MM.", java.util.Locale.GERMANY)
                         .format(new java.util.Date(firstAt))
                 : "";
-        c.drawText(String.format(java.util.Locale.GERMANY, "min %.1f · max %.1f", min, max) + since,
-                padX, h - 5f * density, text);
+        String caption = String.format(java.util.Locale.GERMANY, "min %.1f · max %.1f GB", min, max)
+                + since;
+        c.drawText(caption, padX, h - 4f * density, text);
     }
 }

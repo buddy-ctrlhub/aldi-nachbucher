@@ -826,6 +826,14 @@ public class MonitorService extends Service {
                             stopPortalPage();
                         }, 55_000L);
                     } else {
+                        if (force && value >= 1.0) {
+                            log("Einmal-Klick: oben „" + parsed.optString("head", "?") + "“");
+                            Object cs = parsed.opt("cands");
+                            if (cs != null && cs != org.json.JSONObject.NULL) {
+                                String c = String.valueOf(cs);
+                                log("Einmal-Klick: Knopf-Texte " + c.substring(0, Math.min(260, c.length())));
+                            }
+                        }
                         if (value < 1.0) log("Unter 1 GB – Nachbuchen-Knopf noch nicht gefunden, neuer Versuch");
                         else log(String.format(java.util.Locale.GERMANY, "Rest: %.2f GB – noch genug übrig", value));
                         // Fertig geprüft: schwere Portalseite wieder entladen.

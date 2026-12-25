@@ -47,9 +47,10 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
 
-    // Offizielle ALDI-TALK-Farben von alditalk.de: Blau #202B78, Orange #EF7C1C, Rot #DB0812.
-    private static final int BG = 0xFFF4F4F4;
+    // Ruhige, helle Fläche; Blau und Orange bleiben die Markenfarben von ALDI TALK.
+    private static final int BG = 0xFFF4F5F7;
     private static final int CARD = 0xFFFFFFFF;
+    private static final int SURFACE = 0xFFF7F8FC;
     private static final int INK = 0xFF202B78;
     private static final int BLUE = 0xFF202B78;
     private static final int ORANGE = 0xFFEF7C1C;
@@ -57,10 +58,11 @@ public class MainActivity extends Activity {
     private static final int ORANGE_INK = 0xFFB45309;
     // Helleres Orange auf der blauen Karte: 6.95:1 auf #202B78.
     private static final int ORANGE_ON_BLUE = 0xFFFFB067;
-    private static final int MUTED = 0xFF525252;
-    private static final int LINE = 0xFFE1E6F9;
-    private static final int CHIP_OFF = 0xFFE5E7EB;
+    private static final int MUTED = 0xFF565C6E;
+    private static final int LINE = 0xFFE3E6EF;
+    private static final int CHIP_OFF = 0xFFE7E9F0;
     private static final int GREEN = 0xFF166534;
+    private static final int DANGER = 0xFFB3261E;
 
     private WebView web;
     private LinearLayout overlay;
@@ -75,9 +77,11 @@ public class MainActivity extends Activity {
     private TextView upValue;
     private TextView pingValue;
     private TextView trafficValue;
-    private Button notificationAccessBtn;
+    private TextView notificationAccessStatus;
+    private Button measureButton;
     private Button apiBookButton;
     private SharedPreferences prefs;
+    private long checkRequestedAt;
 
     private String statusText = "Unter 1 GB wird das kostenlose +1 GB automatisch gebucht.";
 
@@ -97,9 +101,22 @@ public class MainActivity extends Activity {
     private String loginNum;
     private String loginPw;
     private int loginSteps;
+    // Portal bewusst von Hand geöffnet: dann nicht wie beim Login automatisch schließen.
+    private boolean manualPortal;
 
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    // Überschriften auch für TalkBack als solche markieren (ab Android 9).
+    private static void heading(TextView t) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
+    }
+
+    // Bei abgeschalteten Animationen bleibt auch das kurze Aufploppen aus.
+    private boolean motionEnabled() {
+        return android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
     }
 
     private GradientDrawable rounded(int color, float radiusDp, boolean stroke) {
@@ -144,33 +161,42 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
+        // Feste Fußleiste: die beiden Aktionen bleiben immer erreichbar.
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(BG);
+        applySystemBarInsets(page);
+
         ScrollView scroller = new ScrollView(this);
         scroller.setBackgroundColor(BG);
         scroller.setFillViewport(true);
-        applySystemBarInsets(scroller);
+        scroller.setClipToPadding(false);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(24), dp(20), dp(28));
+        root.setPadding(dp(20), dp(20), dp(20), dp(20));
 
-        // Kopfzeile: Titel, AUTO-Chip, Zahnrad - wie beim NetzMonitor.
+        // Kopfzeile: Titel, AUTO-Chip, Zahnrad.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("ALDI-Nachbucher");
-        title.setTextSize(24);
+        title.setTextSize(26);
         title.setTextColor(INK);
-        title.setLetterSpacing(-0.01f);
-        title.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        title.setLetterSpacing(-0.02f);
+        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        heading(title);
         header.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         autoChip = new TextView(this);
         autoChip.setTextSize(12);
-        autoChip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        autoChip.setLetterSpacing(0.04f);
+        autoChip.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         autoChip.setGravity(Gravity.CENTER);
         autoChip.setPadding(dp(12), dp(6), dp(12), dp(6));
-        autoChip.setMinHeight(dp(32));
+        autoChip.setMinHeight(dp(34));
+        autoChip.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         header.addView(autoChip);
         // Zahnrad: Einstellungen.
         TextView gear = new TextView(this);
@@ -180,7 +206,12 @@ public class MainActivity extends Activity {
         gear.setGravity(Gravity.CENTER);
         gear.setMinWidth(dp(48));
         gear.setMinHeight(dp(48));
+        gear.setFocusable(true);
         gear.setContentDescription("Einstellungen");
+        GradientDrawable gearMask = new GradientDrawable();
+        gearMask.setShape(GradientDrawable.OVAL);
+        gearMask.setColor(Color.WHITE);
+        gear.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22202B78), null, gearMask));
         gear.setOnClickListener(v -> showSettings());
         LinearLayout.LayoutParams gearParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -191,34 +222,36 @@ public class MainActivity extends Activity {
         // Blaue Karte: Restvolumen, kurzer Satz, Verlauf, letzte Prüfung.
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(dp(20), dp(18), dp(20), dp(18));
-        hero.setBackground(rounded(BLUE, 22, false));
-        TextView heroLabel = label("RESTVOLUMEN", ORANGE_ON_BLUE);
-        hero.addView(heroLabel);
+        hero.setPadding(dp(20), dp(20), dp(20), dp(18));
+        hero.setBackground(rounded(BLUE, 24, false));
+        hero.addView(label("RESTVOLUMEN", ORANGE_ON_BLUE));
         restValue = new TextView(this);
-        restValue.setTextSize(52);
+        restValue.setTextSize(50);
         restValue.setTextColor(Color.WHITE);
-        restValue.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        restValue.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        restValue.setFontFeatureSettings("tnum");
+        restValue.setLetterSpacing(-0.03f);
         restValue.setIncludeFontPadding(false);
+        restValue.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         LinearLayout.LayoutParams restParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        restParams.topMargin = dp(6);
+        restParams.topMargin = dp(8);
         hero.addView(restValue, restParams);
         TextView hint = new TextView(this);
         hint.setText("Unter 1 GB gratis +1 GB nachbuchen.");
         hint.setTextSize(13);
-        hint.setTextColor(0xCCFFFFFF);
+        hint.setTextColor(0xE6FFFFFF);
         hint.setLineSpacing(0, 1.25f);
-        hint.setPadding(0, dp(6), 0, 0);
+        hint.setPadding(0, dp(8), 0, 0);
         hero.addView(hint);
         chart = new RestChart(this);
         LinearLayout.LayoutParams chartParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(96));
-        chartParams.topMargin = dp(12);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(82));
+        chartParams.topMargin = dp(10);
         hero.addView(chart, chartParams);
         checkValue = new TextView(this);
         checkValue.setTextSize(12);
-        checkValue.setTextColor(0xCCFFFFFF);
+        checkValue.setTextColor(0xE0FFFFFF);
         checkValue.setPadding(0, dp(8), 0, 0);
         hero.addView(checkValue);
         root.addView(hero, matchWrap(dp(16)));
@@ -226,31 +259,32 @@ public class MainActivity extends Activity {
         // Netzkarte: Down / Up / Ping + Verbrauch
         LinearLayout netCard = new LinearLayout(this);
         netCard.setOrientation(LinearLayout.VERTICAL);
-        netCard.setPadding(dp(20), dp(14), dp(20), dp(16));
-        netCard.setBackground(rounded(CARD, 22, true));
+        netCard.setPadding(dp(20), dp(12), dp(20), dp(16));
+        netCard.setBackground(rounded(CARD, 24, true));
         LinearLayout netHead = new LinearLayout(this);
         netHead.setOrientation(LinearLayout.HORIZONTAL);
         netHead.setGravity(Gravity.CENTER_VERTICAL);
         netHead.addView(label("NETZ", MUTED), new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button measure = new Button(this);
-        measure.setText("Messen");
-        measure.setTextSize(14);
-        measure.setTextColor(BLUE);
-        measure.setAllCaps(false);
-        measure.setStateListAnimator(null);
-        measure.setMinHeight(dp(48));
-        measure.setMinimumHeight(dp(48));
-        measure.setPadding(dp(16), 0, dp(16), 0);
-        measure.setGravity(Gravity.CENTER);
-        measure.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
-                rounded(0xFFE8ECFF, 100, false), null));
-        measure.setOnClickListener(v -> measureNow());
-        netHead.addView(measure);
+        measureButton = new Button(this);
+        measureButton.setText("Messen");
+        measureButton.setTextSize(14);
+        measureButton.setTextColor(BLUE);
+        measureButton.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        measureButton.setAllCaps(false);
+        measureButton.setStateListAnimator(null);
+        measureButton.setMinHeight(dp(48));
+        measureButton.setMinimumHeight(dp(48));
+        measureButton.setPadding(dp(18), 0, dp(18), 0);
+        measureButton.setGravity(Gravity.CENTER);
+        measureButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22202B78),
+                rounded(0xFFE9EDFF, 100, false), null));
+        measureButton.setOnClickListener(v -> measureNow());
+        netHead.addView(measureButton);
         netCard.addView(netHead);
         LinearLayout valuesRow = new LinearLayout(this);
         valuesRow.setOrientation(LinearLayout.HORIZONTAL);
-        valuesRow.setPadding(0, dp(8), 0, 0);
+        valuesRow.setPadding(0, dp(6), 0, 0);
         downValue = column(valuesRow, "Mbps ↓");
         upValue = column(valuesRow, "Mbps ↑");
         pingValue = column(valuesRow, "Ping");
@@ -261,43 +295,70 @@ public class MainActivity extends Activity {
         trafficValue = new TextView(this);
         trafficValue.setTextSize(12);
         trafficValue.setTextColor(MUTED);
+        trafficValue.setFontFeatureSettings("tnum");
         trafficValue.setPadding(0, dp(10), 0, 0);
         netCard.addView(trafficValue);
         root.addView(netCard, matchWrap(dp(16)));
 
-        // Genau eine Hauptaktion.
+        scroller.addView(root);
+        page.addView(scroller, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Fußleiste: genau eine klare Hauptaktion, darunter der API-Weg.
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setBackgroundColor(BG);
+        View footLine = new View(this);
+        footLine.setBackgroundColor(LINE);
+        footer.addView(footLine, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setPadding(dp(20), dp(12), dp(20), dp(12));
+
         Button check = new Button(this);
         check.setText("Jetzt nachbuchen");
-        check.setTextSize(18);
+        check.setTextSize(17);
+        check.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        check.setGravity(Gravity.CENTER);
         // Blau statt Weiß: Weiß auf Orange erreicht nur 2.8:1.
         check.setTextColor(BLUE);
         check.setAllCaps(false);
         check.setStateListAnimator(null);
         check.setMinHeight(dp(56));
+        check.setMinimumHeight(dp(56));
         check.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
                 rounded(ORANGE, 16, false), null));
         pressFeedback(check);
-        check.setOnClickListener(v -> startForegroundService(
-                new Intent(this, MonitorService.class).setAction("check_now")));
-        root.addView(check, matchWrap(dp(20)));
+        check.setOnClickListener(v -> {
+            checkRequestedAt = System.currentTimeMillis();
+            showLastCheck();
+            startForegroundService(
+                    new Intent(this, MonitorService.class).setAction("check_now"));
+        });
+        actions.addView(check, matchWrap(0));
 
         // Zweiter Weg: den beobachteten Gratis-Buchungsaufruf per API wiederholen.
         // Gesperrt, solange kein sauberer Aufruf mitgeschnitten wurde.
         apiBookButton = new Button(this);
         apiBookButton.setText("Per API nachbuchen");
         apiBookButton.setTextSize(15);
+        apiBookButton.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        apiBookButton.setGravity(Gravity.CENTER);
         apiBookButton.setTextColor(MUTED);
         apiBookButton.setAllCaps(false);
         apiBookButton.setStateListAnimator(null);
         apiBookButton.setMinHeight(dp(48));
+        apiBookButton.setMinimumHeight(dp(48));
         apiBookButton.setEnabled(false);
-        apiBookButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
-                rounded(0xFFE8ECFF, 16, false), null));
+        apiBookButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22202B78),
+                rounded(SURFACE, 16, true), null));
         pressFeedback(apiBookButton);
         apiBookButton.setOnClickListener(v -> askApiBook());
-        root.addView(apiBookButton, matchWrap(dp(10)));
-
-        scroller.addView(root);
+        actions.addView(apiBookButton, matchWrap(dp(8)));
+        footer.addView(actions);
+        page.addView(footer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Website als Vollbild-Overlay: nur wenn sie wirklich gebraucht wird.
         web = new WebView(this);
@@ -313,11 +374,12 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                setStatus("Einen Moment …");
+                if (!manualPortal) setStatus("Einen Moment …");
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (manualPortal) return;
                 boolean login = url.contains("signin") || url.contains("login");
                 if (login && loginPw != null) {
                     driveLogin();
@@ -356,14 +418,15 @@ public class MainActivity extends Activity {
         close.setMinHeight(dp(48));
         close.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
                 rounded(0x33FFFFFF, 12, false), null));
-        close.setOnClickListener(v -> showLogin(false));
+        close.setOnClickListener(v -> closePortal());
         overlayBar.addView(close);
         overlay.addView(overlayBar, matchWrap(0));
         overlay.addView(web, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         android.widget.FrameLayout container = new android.widget.FrameLayout(this);
-        container.addView(scroller, new android.widget.FrameLayout.LayoutParams(
+        container.setBackgroundColor(BG);
+        container.addView(page, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         container.addView(overlay, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -471,10 +534,10 @@ public class MainActivity extends Activity {
     private TextView label(String s, int color) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(12);
+        t.setTextSize(11);
         t.setTextColor(color);
-        t.setLetterSpacing(0.05f);
-        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        t.setLetterSpacing(0.08f);
+        t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         return t;
     }
 
@@ -485,11 +548,13 @@ public class MainActivity extends Activity {
         value.setText("…");
         value.setTextSize(22);
         value.setTextColor(BLUE);
-        value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        value.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        value.setFontFeatureSettings("tnum");
+        value.setLetterSpacing(-0.02f);
         col.addView(value);
         TextView cap = new TextView(this);
         cap.setText(caption);
-        cap.setTextSize(11);
+        cap.setTextSize(12);
         cap.setTextColor(MUTED);
         col.addView(cap);
         parent.addView(col, new LinearLayout.LayoutParams(0,
@@ -525,6 +590,10 @@ public class MainActivity extends Activity {
     private void measureNow() {
         if (measuring) return;
         measuring = true;
+        if (measureButton != null) {
+            measureButton.setEnabled(false);
+            measureButton.setText("Läuft …");
+        }
         downValue.setText("…");
         upValue.setText("…");
         pingValue.setText("…");
@@ -535,6 +604,10 @@ public class MainActivity extends Activity {
             measuring = false;
             runOnUiThread(() -> {
                 if (destroyed) return;
+                if (measureButton != null) {
+                    measureButton.setEnabled(true);
+                    measureButton.setText("Messen");
+                }
                 downValue.setText(down < 0 ? "–" : String.format(Locale.GERMANY, "%.2f", down));
                 upValue.setText(up < 0 ? "–" : String.format(Locale.GERMANY, "%.2f", up));
                 pingValue.setText(ping < 0 ? "–" : ping + " ms");
@@ -603,6 +676,7 @@ public class MainActivity extends Activity {
 
     private void pressFeedback(Button b) {
         b.setOnTouchListener((v, e) -> {
+            if (!motionEnabled()) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(110).start();
@@ -617,27 +691,44 @@ public class MainActivity extends Activity {
     }
 
     private void updateChip() {
+        if (autoChip == null) return;
         boolean logged = prefs.getBoolean("loggedIn", false);
         if (!logged) {
             autoChip.setText("ANMELDEN");
             autoChip.setTextColor(BLUE);
+            autoChip.setContentDescription("Nicht angemeldet");
             autoChip.setBackground(rounded(ORANGE, 100, false));
             return;
         }
         boolean on = prefs.getBoolean("auto", true);
         autoChip.setText(on ? "AUTO · AN" : "AUTO · AUS");
         autoChip.setTextColor(on ? BLUE : MUTED);
+        autoChip.setContentDescription(on ? "Automatik an" : "Automatik aus");
         autoChip.setBackground(rounded(on ? ORANGE : CHIP_OFF, 100, false));
     }
 
+    private void closePortal() {
+        manualPortal = false;
+        showLogin(false);
+    }
+
     private void showLogin(boolean show) {
+        overlay.animate().cancel();
         if (show && overlay.getVisibility() != View.VISIBLE) {
-            overlay.setAlpha(0f);
             overlay.setVisibility(View.VISIBLE);
-            overlay.animate().alpha(1f).setDuration(200).start();
+            overlay.setAlpha(1f);
+            if (motionEnabled()) {
+                overlay.setAlpha(0f);
+                overlay.animate().alpha(1f).setDuration(200).start();
+            }
         } else if (!show && overlay.getVisibility() == View.VISIBLE) {
-            overlay.animate().alpha(0f).setDuration(150)
-                    .withEndAction(() -> overlay.setVisibility(View.GONE)).start();
+            if (motionEnabled()) {
+                overlay.animate().alpha(0f).setDuration(150)
+                        .withEndAction(() -> overlay.setVisibility(View.GONE)).start();
+            } else {
+                overlay.setAlpha(0f);
+                overlay.setVisibility(View.GONE);
+            }
         }
     }
 
@@ -833,79 +924,120 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Einstellungen: alles, was der Hauptbildschirm nicht braucht, in einem
-    // scrollbaren Blatt von unten - Konto, Automatik, Berechtigungen,
-    // API-Mitschnitt und Protokoll. Jeder Schalter wirkt sofort.
+    // Einstellungen: ruhiges Blatt von unten. Jeder Schalter wirkt sofort.
     private void showSettings() {
         android.app.Dialog d = new android.app.Dialog(this);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setPadding(dp(20), dp(16), dp(20), dp(20));
-        sheet.setBackground(rounded(CARD, 24, false));
+        sheet.setPadding(dp(20), dp(10), dp(20), dp(18));
+        sheet.setBackground(rounded(CARD, 28, false));
 
+        View handle = new View(this);
+        handle.setBackground(rounded(0xFFD4D8E3, 100, false));
+        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(40), dp(4));
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+        sheet.addView(handle, handleParams);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams headParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        headParams.topMargin = dp(8);
         TextView title = new TextView(this);
         title.setText("Einstellungen");
-        title.setTextSize(20);
+        title.setTextSize(22);
         title.setTextColor(INK);
-        title.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        sheet.addView(title);
+        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title.setLetterSpacing(-0.01f);
+        heading(title);
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView close = new TextView(this);
+        close.setText("✕");
+        close.setTextSize(18);
+        close.setTextColor(MUTED);
+        close.setGravity(Gravity.CENTER);
+        close.setMinWidth(dp(48));
+        close.setMinHeight(dp(48));
+        close.setFocusable(true);
+        close.setContentDescription("Schließen");
+        close.setBackground(circleRipple());
+        close.setOnClickListener(v -> d.dismiss());
+        head.addView(close);
+        sheet.addView(head, headParams);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, dp(4), 0, dp(8));
+        box.setPadding(0, 0, 0, dp(4));
 
         // Allgemein
         addSection(box, "Allgemein");
-        addSetting(box, "auto", "Automatisch prüfen & nachbuchen", true);
-        addSetting(box, "fastCheck", "Schneller prüfen (alle 5 Min statt 15)", false);
+        LinearLayout general = group();
+        addSwitch(general, "auto", "Automatisch prüfen & nachbuchen", null, true);
+        divider(general);
+        addSwitch(general, "fastCheck", "Schneller prüfen", "Alle 5 Minuten statt 15", false);
+        box.addView(general, matchWrap(dp(2)));
 
         // Konto
         addSection(box, "Konto");
         boolean logged = prefs.getBoolean("loggedIn", false);
         if (logged) {
-            TextView li = new TextView(this);
-            li.setText("✓ Angemeldet");
-            li.setTextSize(15);
-            li.setTextColor(GREEN);
-            li.setTypeface(Typeface.DEFAULT_BOLD);
-            li.setPadding(0, dp(6), 0, dp(4));
-            box.addView(li);
+            LinearLayout account = group();
+            addAction(account, "Angemeldet", null, "✓ Aktiv", GREEN, null);
+            divider(account);
+            addAction(account, "Neu anmelden", "Anderes Konto verwenden", "›", MUTED, () -> {
+                prefs.edit().putBoolean("loggedIn", false).apply();
+                d.dismiss();
+                showSettings();
+            });
+            box.addView(account, matchWrap(dp(2)));
+            statusValue = statusLine(statusText);
+            box.addView(statusValue, matchWrap(dp(2)));
         } else {
-            // Anmeldung: eigene Felder, unsichtbar ins Portal gespiegelt.
             LinearLayout loginCard = new LinearLayout(this);
             loginCard.setOrientation(LinearLayout.VERTICAL);
-            loginCard.setPadding(dp(16), dp(14), dp(16), dp(14));
-            loginCard.setBackground(rounded(0xFFF7F8FC, 16, true));
+            loginCard.setPadding(dp(14), dp(6), dp(14), dp(14));
+            loginCard.setBackground(rounded(SURFACE, 16, true));
+
+            loginCard.addView(fieldLabel("Rufnummer"));
             EditText numField = new EditText(this);
-            numField.setHint("Rufnummer");
+            numField.setHint("Deine ALDI TALK Rufnummer");
             numField.setInputType(InputType.TYPE_CLASS_PHONE);
             numField.setTextSize(16);
             numField.setTextColor(INK);
             numField.setHintTextColor(MUTED);
+            styleField(numField);
             loginCard.addView(numField);
-            // Erklärung direkt über dem Passwortfeld, nicht erst unter dem Button.
-            TextView privacy = new TextView(this);
-            privacy.setText("Deine Daten bleiben in der App – das Passwort wird nie gespeichert.");
-            privacy.setTextSize(11);
-            privacy.setTextColor(MUTED);
-            privacy.setLineSpacing(0, 1.3f);
-            privacy.setPadding(0, dp(8), 0, dp(4));
-            loginCard.addView(privacy);
+
+            loginCard.addView(fieldLabel("Passwort"));
             EditText pwField = new EditText(this);
             pwField.setHint("Passwort");
             pwField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             pwField.setTextSize(16);
             pwField.setTextColor(INK);
             pwField.setHintTextColor(MUTED);
+            styleField(pwField);
             loginCard.addView(pwField);
+
+            TextView privacy = new TextView(this);
+            privacy.setText("Deine Daten bleiben in der App – das Passwort wird nie gespeichert.");
+            privacy.setTextSize(12);
+            privacy.setTextColor(MUTED);
+            privacy.setLineSpacing(0, 1.3f);
+            privacy.setPadding(0, dp(10), 0, dp(4));
+            loginCard.addView(privacy);
+
             Button doLogin = new Button(this);
             doLogin.setText("Anmelden");
             doLogin.setTextSize(16);
+            doLogin.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            doLogin.setGravity(Gravity.CENTER);
             doLogin.setTextColor(Color.WHITE);
             doLogin.setAllCaps(false);
             doLogin.setStateListAnimator(null);
             doLogin.setMinHeight(dp(48));
+            doLogin.setMinimumHeight(dp(48));
             doLogin.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
                     rounded(BLUE, 14, false), null));
             pressFeedback(doLogin);
@@ -923,59 +1055,55 @@ public class MainActivity extends Activity {
                 d.dismiss();
                 beginLogin(num, pw);
             });
-            loginCard.addView(doLogin, matchWrap(dp(10)));
-            box.addView(loginCard, matchWrap(dp(6)));
-        }
-        statusValue = new TextView(this);
-        statusValue.setText(statusText);
-        statusValue.setTextSize(12);
-        statusValue.setTextColor(MUTED);
-        statusValue.setLineSpacing(0, 1.3f);
-        statusValue.setPadding(0, dp(8), 0, dp(4));
-        box.addView(statusValue);
-        if (logged) {
-            addSettingButton(box, "Neu anmelden", () -> {
-                prefs.edit().putBoolean("loggedIn", false).apply();
-                d.dismiss();
-                showSettings();
-            });
+            loginCard.addView(doLogin, matchWrap(dp(8)));
+            box.addView(loginCard, matchWrap(dp(2)));
+            statusValue = statusLine(statusText);
+            box.addView(statusValue, matchWrap(dp(2)));
         }
 
         // Berechtigungen
         addSection(box, "Berechtigungen");
-        addSettingButton(box, "Dauerbetrieb erlauben (Akku-Optimierung aus)", () -> {
-            android.os.PowerManager pm =
-                    (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            if (pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                Toast.makeText(this, "Ist schon ausgeschaltet", Toast.LENGTH_SHORT).show();
-            } else {
-                startActivity(new Intent(
-                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        android.net.Uri.parse("package:" + getPackageName())));
-            }
-        });
-        notificationAccessBtn = settingButton("Benachrichtigungszugriff erlauben (für den SMS-Code)", () -> {
-            if (SmsNotifyListener.enabled(this)) {
-                Toast.makeText(this, "Ist schon erlaubt", Toast.LENGTH_SHORT).show();
-            } else {
-                prefs.edit().putBoolean("askedAccess", true).apply();
-                openNotificationSettings();
-            }
-        });
-        box.addView(notificationAccessBtn, matchWrap(dp(8)));
+        LinearLayout permissions = group();
+        final boolean batteryOk = ((android.os.PowerManager) getSystemService(POWER_SERVICE))
+                .isIgnoringBatteryOptimizations(getPackageName());
+        addAction(permissions, "Dauerbetrieb", "Akku-Optimierung ausschalten",
+                batteryOk ? "✓ Aktiv" : "›", batteryOk ? GREEN : MUTED, () -> {
+                    android.os.PowerManager pm =
+                            (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                    if (pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                        Toast.makeText(this, "Ist schon ausgeschaltet", Toast.LENGTH_SHORT).show();
+                    } else {
+                        startActivity(new Intent(
+                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    }
+                });
+        divider(permissions);
+        notificationAccessStatus = addAction(permissions, "Benachrichtigungszugriff",
+                "Für den SMS-Code", "›", MUTED, () -> {
+                    if (SmsNotifyListener.enabled(this)) {
+                        Toast.makeText(this, "Ist schon erlaubt", Toast.LENGTH_SHORT).show();
+                    } else {
+                        prefs.edit().putBoolean("askedAccess", true).apply();
+                        openNotificationSettings();
+                    }
+                });
         refreshNotificationAccess();
-        addSettingButton(box, "Android blockt? Anleitung & Direktsprung", this::showHelpDialog);
+        divider(permissions);
+        addAction(permissions, "Android blockt?", "Anleitung & App-Info", "›", MUTED,
+                this::showHelpDialog);
+        box.addView(permissions, matchWrap(dp(2)));
 
         // API-Mitschnitt
         addSection(box, "API-Mitschnitt");
         captureValue = new TextView(this);
         captureValue.setTextSize(12);
-        captureValue.setTextColor(BLUE);
+        captureValue.setTextColor(INK);
         captureValue.setTypeface(Typeface.MONOSPACE);
         captureValue.setLineSpacing(0, 1.35f);
         captureValue.setPadding(dp(12), dp(12), dp(12), dp(12));
-        captureValue.setBackground(rounded(0xFFF4F6FC, 12, false));
-        box.addView(captureValue, matchWrap(dp(6)));
+        captureValue.setBackground(rounded(SURFACE, 12, true));
+        box.addView(captureValue, matchWrap(0));
         showCaptures();
         TextView apiHint = new TextView(this);
         apiHint.setText("Nach einem Gratis-Klick merkt sich die App den Buchungsaufruf. "
@@ -983,11 +1111,15 @@ public class MainActivity extends Activity {
         apiHint.setTextSize(12);
         apiHint.setTextColor(MUTED);
         apiHint.setLineSpacing(0, 1.3f);
-        apiHint.setPadding(0, dp(8), 0, 0);
+        apiHint.setPadding(dp(4), dp(8), dp(4), dp(4));
         box.addView(apiHint);
-        addSettingButton(box, "API-Log in Zwischenablage", this::copyApiLog);
-        addSettingButton(box, "API-Log teilen", this::shareApiLog);
-        addSettingButton(box, "API-Log löschen", this::deleteApiLog);
+        LinearLayout api = group();
+        addAction(api, "API-Log in Zwischenablage", null, "›", MUTED, this::copyApiLog);
+        divider(api);
+        addAction(api, "API-Log teilen", null, "›", MUTED, this::shareApiLog);
+        divider(api);
+        addAction(api, "API-Log löschen", null, "›", DANGER, this::deleteApiLog);
+        box.addView(api, matchWrap(dp(2)));
 
         // Protokoll
         addSection(box, "Protokoll");
@@ -996,42 +1128,55 @@ public class MainActivity extends Activity {
         logValue.setTextColor(MUTED);
         logValue.setTypeface(Typeface.MONOSPACE);
         logValue.setLineSpacing(0, 1.35f);
-        logValue.setPadding(dp(12), dp(10), dp(12), dp(10));
-        logValue.setBackground(rounded(0xFFF4F4F4, 12, false));
+        logValue.setPadding(dp(12), dp(12), dp(12), dp(12));
+        logValue.setBackground(rounded(SURFACE, 12, true));
         String log = prefs.getString("history", prefs.getString("last", ""));
         logValue.setText(log.isEmpty() ? "Noch keine Einträge." : log);
-        box.addView(logValue, matchWrap(dp(6)));
-        addSettingButton(box, "Log leeren", () -> {
+        box.addView(logValue, matchWrap(0));
+        LinearLayout protocol = group();
+        LinearLayout.LayoutParams protocolParams = matchWrap(dp(8));
+        addAction(protocol, "Log leeren", null, "›", MUTED, () -> {
             prefs.edit().putString("history", "").putString("last", "").apply();
             if (logValue != null) logValue.setText("Noch keine Einträge.");
         });
-        addSettingButton(box, "Portal manuell öffnen", () -> {
+        divider(protocol);
+        addAction(protocol, "Portal manuell öffnen", "ALDI-Seite direkt anzeigen", "›", MUTED, () -> {
+            manualPortal = true;
             d.dismiss();
-            if (web.getUrl() == null) web.loadUrl(MonitorService.PORTAL);
+            web.loadUrl(MonitorService.PORTAL);
             showLogin(true);
         });
+        box.addView(protocol, protocolParams);
 
         // Erweitert
         addSection(box, "Erweitert");
-        addSetting(box, "apiRest", "Volumen zusätzlich direkt aus der API lesen", true);
-        addSetting(box, "recorder", "API-Mitschreiber aktiv (für die Auswertung)", true);
-        addSetting(box, "notifAction", "Knopf „Jetzt prüfen\" in der Benachrichtigung", true);
+        LinearLayout advanced = group();
+        addSwitch(advanced, "apiRest", "Volumen direkt aus der API lesen", "Spart die schwere Portalseite", true);
+        divider(advanced);
+        addSwitch(advanced, "recorder", "API-Mitschreiber aktiv", "Für die Auswertung", true);
+        divider(advanced);
+        addSwitch(advanced, "notifAction", "Knopf „Jetzt prüfen“ in der Benachrichtigung", null, true);
+        box.addView(advanced, matchWrap(dp(2)));
 
         ScrollView sc = new ScrollView(this);
-        sc.setFillViewport(true);
+        sc.setFillViewport(false);
+        sc.setClipToPadding(false);
         sc.addView(box);
         LinearLayout.LayoutParams scParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        scParams.topMargin = dp(8);
+        scParams.topMargin = dp(2);
         sheet.addView(sc, scParams);
 
         Button done = new Button(this);
         done.setText("Fertig");
         done.setTextSize(16);
+        done.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        done.setGravity(Gravity.CENTER);
         done.setTextColor(Color.WHITE);
         done.setAllCaps(false);
         done.setStateListAnimator(null);
-        done.setMinHeight(dp(48));
+        done.setMinHeight(dp(52));
+        done.setMinimumHeight(dp(52));
         done.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
                 rounded(BLUE, 16, false), null));
         pressFeedback(done);
@@ -1043,9 +1188,7 @@ public class MainActivity extends Activity {
         android.view.Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-            // Feste Höhe: mit WRAP_CONTENT kollabiert der ScrollView und die
-            // Schalter wären unsichtbar.
-            int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.86f);
+            int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.9f);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, h);
             w.setGravity(Gravity.BOTTOM);
             w.setDimAmount(0.45f);
@@ -1055,51 +1198,93 @@ public class MainActivity extends Activity {
             statusValue = null;
             captureValue = null;
             logValue = null;
-            notificationAccessBtn = null;
+            notificationAccessStatus = null;
         });
         d.show();
     }
 
+    private RippleDrawable circleRipple() {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(Color.WHITE);
+        return new RippleDrawable(ColorStateList.valueOf(0x22202B78), null, mask);
+    }
+
+    private LinearLayout group() {
+        LinearLayout g = new LinearLayout(this);
+        g.setOrientation(LinearLayout.VERTICAL);
+        g.setPadding(dp(14), dp(2), dp(14), dp(2));
+        g.setBackground(rounded(SURFACE, 16, true));
+        return g;
+    }
+
+    private void divider(LinearLayout group) {
+        View line = new View(this);
+        line.setBackgroundColor(LINE);
+        group.addView(line, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+    }
+
+    private TextView fieldLabel(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(12);
+        t.setTextColor(MUTED);
+        t.setPadding(dp(2), dp(10), 0, dp(3));
+        return t;
+    }
+
+    private void styleField(EditText f) {
+        f.setBackground(rounded(CARD, 12, true));
+        f.setPadding(dp(14), dp(10), dp(14), dp(10));
+        f.setMinHeight(dp(48));
+        f.setMinimumHeight(dp(48));
+    }
+
+    private TextView statusLine(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(12);
+        t.setTextColor(MUTED);
+        t.setLineSpacing(0, 1.3f);
+        t.setPadding(dp(4), dp(8), dp(4), dp(4));
+        return t;
+    }
+
     private void addSection(LinearLayout box, String title) {
-        TextView t = label(title.toUpperCase(), ORANGE_INK);
-        t.setPadding(0, dp(16), 0, dp(4));
+        TextView t = label(title.toUpperCase(Locale.GERMANY), ORANGE_INK);
+        t.setPadding(dp(4), dp(18), dp(4), dp(6));
         box.addView(t);
     }
 
-    private Button settingButton(String text, Runnable action) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setTextSize(15);
-        b.setTextColor(BLUE);
-        b.setAllCaps(false);
-        b.setStateListAnimator(null);
-        b.setMinHeight(dp(48));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x223B3663),
-                rounded(0xFFF7F8FC, 16, true), null));
-        pressFeedback(b);
-        b.setOnClickListener(v -> action.run());
-        return b;
-    }
-
-    private void addSettingButton(LinearLayout box, String text, Runnable action) {
-        box.addView(settingButton(text, action), matchWrap(dp(8)));
-    }
-
-    // Zeile mit Schalter statt Kasten - ruhiger und größer zu treffen.
-    private void addSetting(LinearLayout box, String key, String label, boolean def) {
+    // Schalter-Zeile in einer ruhigen Gruppe.
+    private void addSwitch(LinearLayout group, String key, String title, String subtitle, boolean def) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(48));
+        row.setMinimumHeight(dp(56));
+        row.setPadding(0, dp(6), 0, dp(6));
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);
-        t.setText(label);
+        t.setText(title);
         t.setTextSize(15);
         t.setTextColor(INK);
-        row.addView(t, new LinearLayout.LayoutParams(0,
+        text.addView(t);
+        if (subtitle != null) {
+            TextView sub = new TextView(this);
+            sub.setText(subtitle);
+            sub.setTextSize(12);
+            sub.setTextColor(MUTED);
+            sub.setPadding(0, dp(2), 0, 0);
+            text.addView(sub);
+        }
+        row.addView(text, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.Switch sw = new android.widget.Switch(this);
         boolean on = prefs.getBoolean(key, def);
         sw.setChecked(on);
+        sw.setContentDescription(title);
         tintSwitch(sw, on);
         sw.setOnCheckedChangeListener((b, c) -> {
             prefs.edit().putBoolean(key, c).apply();
@@ -1112,7 +1297,54 @@ public class MainActivity extends Activity {
             }
         });
         row.addView(sw);
-        box.addView(row);
+        group.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    // Antippbare Zeile mit Titel, Erklärung und Zustand rechts.
+    private TextView addAction(LinearLayout group, String title, String subtitle,
+                               String trailingText, int trailingColor, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(56));
+        row.setPadding(0, dp(6), 0, dp(6));
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextSize(15);
+        t.setTextColor(title.equals("API-Log löschen") ? DANGER : INK);
+        text.addView(t);
+        if (subtitle != null) {
+            TextView sub = new TextView(this);
+            sub.setText(subtitle);
+            sub.setTextSize(12);
+            sub.setTextColor(MUTED);
+            sub.setPadding(0, dp(2), 0, 0);
+            text.addView(sub);
+        }
+        row.addView(text, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView trail = new TextView(this);
+        trail.setText(trailingText);
+        trail.setTextColor(trailingColor);
+        trail.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        trail.setGravity(Gravity.CENTER);
+        trail.setTextSize(trailingText != null && trailingText.startsWith("✓") ? 13 : 20);
+        LinearLayout.LayoutParams trailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trailParams.setMarginStart(dp(8));
+        row.addView(trail, trailParams);
+        if (action != null) {
+            row.setFocusable(true);
+            row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x14202B78), null,
+                    rounded(0xFF202B78, 12, false)));
+            row.setOnClickListener(v -> action.run());
+        }
+        group.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return trail;
     }
 
     private void tintSwitch(android.widget.Switch sw, boolean on) {
@@ -1123,10 +1355,7 @@ public class MainActivity extends Activity {
     // Kurzes Aufploppen, wenn sich ein Wert ändert: von 1.06 auf 1, 180 ms ease-out.
     // Bei deaktivierten Animationen (System-Einstellung) passiert nichts.
     private void pop(android.view.View v) {
-        if (v == null) return;
-        float scale = android.provider.Settings.Global.getFloat(getContentResolver(),
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
-        if (scale == 0f) return;
+        if (v == null || !motionEnabled()) return;
         v.animate().cancel();
         v.setScaleX(1.06f);
         v.setScaleY(1.06f);
@@ -1147,7 +1376,14 @@ public class MainActivity extends Activity {
 
     // Zeigt, wann zuletzt geprüft wurde - kurz und ohne Logtext.
     private void showLastCheck() {
+        if (checkValue == null) return;
         long t = prefs.getLong("lastCheck", 0);
+        long waited = System.currentTimeMillis() - checkRequestedAt;
+        if (checkRequestedAt > 0 && t < checkRequestedAt && waited < 90000) {
+            checkValue.setText("Prüfung läuft …");
+            return;
+        }
+        if (t >= checkRequestedAt) checkRequestedAt = 0;
         if (t == 0) {
             checkValue.setText("Noch nicht geprüft");
             return;
@@ -1198,11 +1434,10 @@ public class MainActivity extends Activity {
 
     // Zeigt am Knopf, ob der Benachrichtigungszugriff schon aktiv ist.
     private void refreshNotificationAccess() {
-        if (notificationAccessBtn == null) return;
+        if (notificationAccessStatus == null) return;
         boolean on = SmsNotifyListener.enabled(this);
-        notificationAccessBtn.setText(on
-                ? "Benachrichtigungszugriff aktiv ✓"
-                : "Benachrichtigungszugriff erlauben (für den SMS-Code)");
+        notificationAccessStatus.setText(on ? "✓ Aktiv" : "›");
+        notificationAccessStatus.setTextColor(on ? GREEN : MUTED);
         if (on) prefs.edit().putBoolean("askedAccess", false).apply();
     }
 
@@ -1216,7 +1451,7 @@ public class MainActivity extends Activity {
     // Zurück schließt zuerst das Portal-Fenster, statt die App zu beenden.
     private void handleBack() {
         if (overlay != null && overlay.getVisibility() == View.VISIBLE) {
-            showLogin(false);
+            closePortal();
         } else {
             finish();
         }
@@ -1227,7 +1462,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         // Unter Android 13+ übernimmt der OnBackInvokedCallback; hier der Alt-Pfad.
         if (overlay != null && overlay.getVisibility() == View.VISIBLE) {
-            showLogin(false);
+            closePortal();
             return;
         }
         super.onBackPressed();

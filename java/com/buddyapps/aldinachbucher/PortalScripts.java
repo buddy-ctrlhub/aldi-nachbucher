@@ -79,7 +79,7 @@ final class PortalScripts {
             + "var els=docs[k].querySelectorAll('*');"
             + "for(var j=0;j<els.length;j++){"
             + "var t=norm((els[j].innerText||'')+' '+(els[j].getAttribute('aria-label')||''));"
-            + "if(t.indexOf('gb')>=0&&cands.length<6)cands.push(t.slice(0,25));"
+            + "if((t.indexOf('gb')>=0||t.indexOf('nachbuch')>=0)&&cands.length<10)cands.push(t.slice(0,40));"
             + "var ok=t==='1 gb'||t==='+1 gb'||t==='+ 1 gb'||(t.indexOf('nachbuchen')>=0&&t.length<40);"
             + "var bad=/aufladen|guthaben|kaufen|€|euro|tarif|option|reise|ticket|ändern|wechseln|agb|preisliste/.test(t);"
             + "if(ok&&!bad){hit=els[j];}"
