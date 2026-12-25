@@ -741,6 +741,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CodeScannerActivity.REQUEST_CAM
+                && resultCode == RESULT_OK && data != null) {
+            String code = data.getStringExtra("code");
+            if (code != null && !code.isEmpty()) {
+                prefs.edit().putString("scannedCode", code).apply();
+                Toast.makeText(this, "Code gelesen: " + code, Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         visible = true;
@@ -1203,6 +1216,9 @@ public class MainActivity extends Activity {
         divider(advanced);
         addSwitch(advanced, "notifAction", "Knopf „Jetzt prüfen“ anzeigen",
                 "Schnellzugriff in der Benachrichtigung", true);
+        divider(advanced);
+        addAction(advanced, "Code scannen (Kamera)", "QR/Barcode einlesen", "›", MUTED,
+                this::openCodeScanner);
         extra.addView(advanced, matchWrap(dp(2)));
 
         // Aufklapper über dem technischen Teil.
@@ -1446,6 +1462,12 @@ public class MainActivity extends Activity {
         v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(2f))
                 .start();
+    }
+
+    // Öffnet den Kamera-Scanner; das Gelesene landet in prefs "scannedCode".
+    private void openCodeScanner() {
+        startActivityForResult(
+                new Intent(this, CodeScannerActivity.class), CodeScannerActivity.REQUEST_CAM);
     }
 
     // Anzeige des Abo-/Guthaben-Zustands aus den Gespeicherten
