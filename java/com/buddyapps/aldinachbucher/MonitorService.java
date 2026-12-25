@@ -1109,14 +1109,14 @@ public class MonitorService extends Service {
 
     private void notifyOffer(String text) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        Notification n = new Notification.Builder(this, CHANNEL)
+        Notification.Builder nb = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle("ALDI-Nachbucher")
                 .setContentText(text)
                 .setContentIntent(PendingIntent.getActivity(this, 0,
                         new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .setOnlyAlertOnce(true);
-        nm.notify(NOTIF_ID + 100, n);
+        nm.notify(NOTIF_ID + 100, nb.build());
     }
 
     // Restvolumen speichern: Wert, Verlauf (für die Kurve) und Widget/Kachel.
