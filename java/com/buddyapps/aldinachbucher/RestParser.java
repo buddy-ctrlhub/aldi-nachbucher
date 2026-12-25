@@ -27,6 +27,133 @@ public final class RestParser {
     private static final Pattern ROAMING =
             Pattern.compile("\\b(?:Roaming|EU|Ausland)\\b", Pattern.CASE_INSENSITIVE);
 
+    // Angebot-/Vertrag-Info aus der offers-API-Antwort: totalBalance
+    // (EUR-Kredit), Angebotsname, Startdatum (startDate/startDateTime)
+    // und Ablaufdatum des Pakets (pack[].nextExpirationDate).
+    // Wird für Anzeige im Hauptbildschirm und für die Ablauf-Erinnerung genutzt.
+    public static OfferInfo parseOffersInfo(String json) {
+        if (json == null) return null;
+        try {
+            Object root = new Json(json).root();
+            if (!(root instanceof Map)) return null;
+            Map<?, ?> m = (Map<?, ?>) root;
+            Double balance = null;
+            Object tb = m.get("totalBalance");
+            if (tb instanceof Number || tb instanceof String) {
+                balance = parseGerman(String.valueOf(tb).trim());
+            }
+            String name = null;
+            Long start = null;
+            Long end = null;
+            Object so = m.get("subscribedOffers");
+            if (so instanceof List) {
+                for (Object o : (List<?>) so) {
+                    if (!(o instanceof Map)) continue;
+                    Map<?, ?> offer = (Map<?, ?>) o;
+                    if (name == null) {
+                        Object nm = offer.get("offerName");
+                        if (nm instanceof String && !((String) nm).isEmpty()) name = (String) nm;
+                    }
+                    if (start == null || end == null) {
+                        // Der aktuelle Vertrag: erstes Angebot mit einem
+                        // nationalen (nicht EU-Grant) Daten-Pack.
+                        for (Map<?, ?> pack : domesticDataPacks(offer)) {
+                            Long d = parseApiDate(pack.get("nextExpirationDate"));
+                            if (d != null) {
+                                end = d;
+                                break;
+                            }
+                        }
+                        if (start == null) {
+                            start = parseApiDate(offer.get("startDate"));
+                        }
+                        if (start == null) {
+                            start = parseApiDate(offer.get("startDateTime"));
+                        }
+                    }
+                    if (start != null && end != null) break;
+                }
+            }
+            return new OfferInfo(name, start, end, balance);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // Daten-Packs des Angebots, die nicht der EU-Grant (dataGrantAmountFUP)
+    // sind - die zählen zum Inland-Vertrag.
+    private static List<Map<?, ?>> domesticDataPacks(Map<?, ?> offer) {
+        List<Map<?, ?>> out = new ArrayList<>();
+        Object packs = offer.get("pack");
+        if (!(packs instanceof List)) return out;
+        for (Object p : (List<?>) packs) {
+            if (!(p instanceof Map)) continue;
+            Map<?, ?> m = (Map<?, ?>) p;
+            if (!"data".equals(m.get("type"))) continue;
+            if ("dataGrantAmountFUP".equals(m.get("balanceAttributeReference"))) continue;
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** Liefert ein Datum aus den API-Weiten. ISO oder DD.MM.YYYY, optional mit Uhrzeit. */
+    public static Long parseApiDate(Object v) {
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty()) return null;
+        try {
+            if (s.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                return java.time.LocalDate.parse(s)
+                        .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+            }
+            if (s.matches("\\d{4}-\\d{2}-\\d{2}[T ].*")) {
+                String t = s.replace(' ', 'T');
+                if (!t.endsWith("Z") && !t.matches(".*(Z|[+-]\\d{2}:?\\d{2})$")) t = t + "Z";
+                return java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli();
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        if (!s.matches("\\d{2}\\.\\d{2}\\.\\d{4}(\\s\\d{2}:\\d{2}(:\\d{2})?)?") && !s.matches("\\d{4}-\\d{2}-\\d{2}")) return null;
+        String[] pats = {"dd.MM.yyyy", "dd.MM.yyyy HH:mm", "dd.MM.yyyy HH:mm:ss"};
+        for (String p : pats) {
+            try {
+                java.text.SimpleDateFormat df = new java.text.SimpleDateFormat(p, Locale.GERMANY);
+                df.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                return df.parse(s).getTime();
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** Formatiert einen API-Datum als DD.MM.YYYY (null bleibt null). */
+    public static String formatApiDate(Long ms) {
+        if (ms == null) return null;
+        return new java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+                .format(new java.util.Date(ms));
+    }
+
+    /** Ergebnis der Angebots-/Vertrag-Abfrage. */
+    public static final class OfferInfo {
+        private final String name;
+        private final Long start;
+        private final Long end;
+        private final Double balance;
+
+        OfferInfo(String name, Long start, Long end, Double balance) {
+            this.name = name;
+            this.start = start;
+            this.end = end;
+            this.balance = balance;
+        }
+
+        public String name() { return name; }
+        public Long start() { return start; }
+        public Long end() { return end; }
+        public Double balance() { return balance; }
+    }
+
     // Tief verschachteltes JSON darf keinen StackOverflow auslösen.
     private static final int MAX_DEPTH = 32;
 

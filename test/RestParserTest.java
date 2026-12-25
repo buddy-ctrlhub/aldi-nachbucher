@@ -62,6 +62,37 @@ public class RestParserTest {
                         + "{\"status\":\"active\",\"isOnDemandRefillApplicable\":true,"
                         + "\"pack\":[{\"type\":\"data\",\"allocated\":\"2048\",\"used\":\"512\",\"unit\":\"megabytes\"}]}]}"));
 
+        // Angebot-/Vertrag-Info: Guthaben, Angebotsname, Start, Ablaufdatum
+        String infoJson = "{\"totalBalance\":\"29.95\",\"subscribedOffers\":["
+            + "{\"offerId\":\"o1\",\"offerName\":\"ALDI TALK Prepaid\",\"status\":\"active\","
+            + "\"isOnDemandRefillApplicable\":true,"
+            + "\"startDate\":\"2026-10-27T00:00:00Z\","
+            + "\"pack\":[{\"type\":\"data\",\"allocated\":\"5242880\",\"used\":\"0\",\"unit\":\"kilobytes\"},"
+            + "{\"type\":\"data\",\"allocated\":\"1048576\",\"used\":\"0\",\"unit\":\"kilobytes\","
+            + "\"nextExpirationDate\":\"2027-01-24T00:00:00Z\"}]},"
+            + "{\"offerId\":\"o2\",\"offerName\":\"EU Grant\",\"status\":\"inactive\",\"isOnDemandRefillApplicable\":false,"
+            + "\"pack\":[{\"type\":\"data\",\"balanceAttributeReference\":\"dataGrantAmountFUP\","
+            + "\"nextExpirationDate\":\"2026-12-24T00:00:00Z\"}]},"
+            + "{\"offerId\":\"o3\",\"offerName\":\"Kostenpflichtiges Abo\",\"status\":\"active\","
+            + "\"pack\":[{\"type\":\"data\",\"nextExpirationDate\":\"2026-02-01T00:00:00Z\"}]}]}";
+        RestParser.OfferInfo oi = RestParser.parseOffersInfo(infoJson);
+        eq("offers info: name", "ALDI TALK Prepaid", oi.name());
+        eq("offers info: Guthaben", "29.95", String.valueOf(oi.balance()));
+        eq("offers info: Start", "27.10.2026", RestParser.formatApiDate(oi.start()));
+        eq("offers info: Ablauf", "24.01.2027", RestParser.formatApiDate(oi.end()));
+        RestParser.OfferInfo noBal = RestParser.parseOffersInfo("{\"subscribedOffers\":[]}");
+        eq("offers info: kein Guthaben", "true", String.valueOf(noBal != null && noBal.balance() == null));
+        RestParser.OfferInfo bad = RestParser.parseOffersInfo("{\"totalBalance\":");
+        eq("offers info: kaputtes JSON", "true", String.valueOf(bad == null));
+        eq("offers info: Datum ISO", "24.01.2027",
+                RestParser.formatApiDate(RestParser.parseApiDate("2027-01-24T00:00:00Z")));
+        eq("offers info: Datum mit Uhrzeit", "24.01.2027",
+                RestParser.formatApiDate(RestParser.parseApiDate("24.01.2027 00:00:00")));
+        eq("offers info: Datum ohne Zeit", "01.01.2027",
+                RestParser.formatApiDate(RestParser.parseApiDate("2027-01-01")));
+        eq("offers info: Datum unbekannt", "true",
+                String.valueOf(RestParser.parseApiDate("morgen") == null));
+
         // Deutsche Zahlen: Punkt gruppiert, Komma ist dezimal
         eq("Tausender + Komma", "1234.5", RestParser.parseRest("Noch 1.234,5 GB von 50 GB"));
         eq("nur Tausenderpunkt", "1234", RestParser.parseRest("Noch 1.234 GB"));

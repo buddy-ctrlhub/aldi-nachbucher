@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     private TextView captureValue;
     private RestChart chart;
     private TextView checkValue;
+    private TextView offerValue;
     private TextView logValue;
     private TextView autoChip;
     private TextView downValue;
@@ -254,6 +255,12 @@ public class MainActivity extends Activity {
         checkValue.setTextColor(0xE0FFFFFF);
         checkValue.setPadding(0, dp(8), 0, 0);
         hero.addView(checkValue);
+        offerValue = new TextView(this);
+        offerValue.setTextSize(12);
+        offerValue.setTextColor(0xB3FFFFFF);
+        offerValue.setLineSpacing(0, 1.25f);
+        offerValue.setPadding(0, dp(8), 0, 0);
+        hero.addView(offerValue, matchWrap(0));
         root.addView(hero, matchWrap(dp(16)));
 
         // Netzkarte: Down / Up / Ping + Verbrauch
@@ -752,6 +759,7 @@ public class MainActivity extends Activity {
         else restValue.setText("–");
         chart.setHistory(prefs.getString("restHistory", ""));
         showLastCheck();
+        showOfferInfo();
         showCaptures();
         if (logValue != null) {
             String log = prefs.getString("history", prefs.getString("last", ""));
@@ -1438,6 +1446,33 @@ public class MainActivity extends Activity {
         v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(2f))
                 .start();
+    }
+
+    // Anzeige des Abo-/Guthaben-Zustands aus den Gespeicherten
+    // Angebitsdaten (name, Ablaufdatum, Guthaben in EUR).
+    private void showOfferInfo() {
+        if (offerValue == null) return;
+        String name = prefs.getString("offerName", null);
+        String endS = prefs.getString("offerEnd", null);
+        String balS = prefs.getString("offerBalance", null);
+        if (name == null && endS == null && balS == null) {
+            offerValue.setText("Abo: -  Guthaben: -");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Abo: ").append(name == null ? "-" : name);
+        boolean hasEnd = false;
+        if (endS != null) {
+            try {
+                Long end = Long.valueOf(endS.trim());
+                sb.append(" · bis ").append(RestParser.formatApiDate(end));
+                hasEnd = true;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (!hasEnd) sb.append(" · –");
+        sb.append("\nGuthaben: ").append(balS == null ? "-" : balS);
+        offerValue.setText(sb.toString());
     }
 
     // Zeigt einen neuen Restwert - nur bei echter Änderung kurz aufploppen.

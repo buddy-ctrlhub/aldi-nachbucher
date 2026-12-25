@@ -590,7 +590,10 @@ public class MonitorService extends Service {
                         int n;
                         while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8"));
                     }
-                    rest = RestParser.parseJsonRest(sb.toString());
+                    String body = sb.toString();
+                    rest = RestParser.parseJsonRest(body);
+                    RestParser.OfferInfo info = RestParser.parseOffersInfo(body);
+                    if (info != null) saveOfferInfo(info);
                 }
             } catch (Exception e) {
                 // null -> schwere Portalseite als Rückfall
@@ -1046,6 +1049,8 @@ public class MonitorService extends Service {
                                 .notify(NOTIF_ID, notification("Rest: " + rest.replace('.', ',') + " GB"));
                         log("Rest per API: " + rest + " GB");
                     }
+                    RestParser.OfferInfo info = RestParser.parseOffersInfo(json);
+                    if (info != null) saveOfferInfo(info);
                 } catch (Exception e) {
                     log("API-Abruf fehlgeschlagen: " + e);
                 }
@@ -1068,6 +1073,50 @@ public class MonitorService extends Service {
         if (e >= 0) return "fehler=" + h.substring(e + 7, Math.min(h.length(), e + 7 + 100));
         return "url=" + url + " len=" + len + " text=" + head
                 + (i < 0 && u < 0 ? " roh=" + h.substring(0, Math.min(h.length(), 60)) : "");
+    }
+
+    // Angebot-/Vertrag-Info (Guthaben, Ablaufdatum) aus der offers-API
+    // speichern - fuer die Anzeige und die Ablauf-Erinnerung.
+    private void saveOfferInfo(RestParser.OfferInfo info) {
+        SharedPreferences p = getSharedPreferences("log", MODE_PRIVATE);
+        if (info.name() != null) p.edit().putString("offerName", info.name()).apply();
+        if (info.end() != null) p.edit().putString("offerEnd", String.valueOf(info.end())).apply();
+        if (info.balance() != null) p.edit().putString("offerBalance", String.valueOf(info.balance())).apply();
+        checkOfferReminder(info);
+    }
+
+    // Erinnert rechtzeitig, wenn das Abo endet oder abgelaufen ist.
+    // Einmalig pro Ablaufdatum: vorher (max. 7 Tage) und einmal ab Ablauf.
+    private void checkOfferReminder(RestParser.OfferInfo info) {
+        Long end = info.end();
+        if (end == null) return;
+        long now = System.currentTimeMillis();
+        long days = (end - now) / 86400000L;
+        if (days > 0 && days <= 7) {
+            if (!String.valueOf(end).equals(logPrefs.getString("offerWarnEnd", null))) {
+                logPrefs.edit().putString("offerWarnEnd", String.valueOf(end)).apply();
+                notifyOffer("Abo endet am " + RestParser.formatApiDate(end)
+                        + " - plane neues Guthaben ein (Kontostand: "
+                        + (info.balance() == null ? "?" : info.balance().toString()) + " EUR).");
+            }
+        } else if (days < 0) {
+            if (!logPrefs.getBoolean("offerExpired", false)) {
+                logPrefs.edit().putBoolean("offerExpired", true).apply();
+                notifyOffer("Abo ist abgelaufen - neues Guthaben einplanen.");
+            }
+        }
+    }
+
+    private void notifyOffer(String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        Notification n = new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle("ALDI-Nachbucher")
+                .setContentText(text)
+                .setContentIntent(PendingIntent.getActivity(this, 0,
+                        new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .setOnlyAlertOnce(true);
+        nm.notify(NOTIF_ID + 100, n);
     }
 
     // Restvolumen speichern: Wert, Verlauf (für die Kurve) und Widget/Kachel.
